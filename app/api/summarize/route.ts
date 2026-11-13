@@ -1317,8 +1317,8 @@ export async function POST(req: Request) {
     let useBoostForCase = false;
     const enforceCreditLimit = shouldEnforceLegacyCreditLimit();
     const fast = body.settings?.fast ?? false;
-    const requestedModel = body.settings?.model || (fast ? "gpt-5-mini" : "gpt-5.4");
-    const modelAllowlist = new Set((process.env.SUMMARY_ALLOWED_MODELS || "gpt-5-mini,gpt-5.4").split(",").map((value) => value.trim()).filter(Boolean));
+    const requestedModel = body.settings?.model || (fast ? "gpt-5-mini" : "gpt-5.6-sol");
+    const modelAllowlist = new Set((process.env.SUMMARY_ALLOWED_MODELS || "gpt-5-mini,gpt-5.6-sol,gpt-5.4").split(",").map((value) => value.trim()).filter(Boolean));
     if (!modelAllowlist.has(requestedModel) || !resolveApiCostModelAlias(requestedModel)) {
       return json({ error: "ไม่รองรับโมเดลที่เลือก กรุณาเลือกโมเดลที่ระบบอนุญาต", errorCode: "SUMMARY_MODEL_NOT_ALLOWED" }, 400);
     }
@@ -2352,11 +2352,12 @@ export async function POST(req: Request) {
     const policyBlocked = policyErrorCode !== null;
     const quotaBudgetReached = policyErrorCode === "API_COST_TARGET_REACHED" || policyErrorCode === "USAGE_POLICY_LIMIT_REACHED";
     const modelErrorCode = err instanceof SummaryModelError ? err.code : null;
+    const safeModelDiagnostics = err instanceof SummaryModelError ? err.diagnostics : null;
     const errorCode = policyErrorCode || modelErrorCode || "SUMMARY_GENERATION_FAILED";
-    console.error("summarize_route_failed", errorCode);
+    console.error("summarize_route_failed", errorCode, safeModelDiagnostics ? JSON.stringify(safeModelDiagnostics) : "");
     if (summaryJobId && summaryJobUserId) {
       try {
-        const failurePayload = JSON.stringify({ errorCode, privacy: { textRedactionApplied: true, imageContentVerified: false } });
+        const failurePayload = JSON.stringify({ errorCode, ...(safeModelDiagnostics ? { modelFailure: safeModelDiagnostics } : {}), privacy: { textRedactionApplied: true, imageContentVerified: false } });
         const updated = await prisma.feedback.updateMany({
           where: { id: `summary_${summaryJobId}`, userId: summaryJobUserId, status: { not: "completed" } },
           data: { message: "Summary generation failed", status: "failed", payload: failurePayload },

@@ -7,12 +7,19 @@ describe("admin users table layout", () => {
 
   it("keeps the main table to eight decision-focused columns", () => {
     expect((headingMarkup.match(/<th\b/g) ?? [])).toHaveLength(8);
-    for (const heading of ["ผู้ใช้", "แผน / สถานะ", "ใช้วันนี้ / เพดานรายวัน", "วงเงิน AI รอบแพ็กเกจ", "Boost", "ต้นทุน API ประเมิน", "วันจบรอบ", "จัดการ"]) {
+    for (const heading of ["ผู้ใช้", "แผน / สถานะ", "ใช้วันนี้ / เพดานรายวัน", "วงเงิน AI รอบแพ็กเกจ", "Boost", "ต้นทุน API ประเมินสะสมรอบบิล", "วันจบรอบ", "จัดการ"]) {
       expect(headingMarkup).toContain(heading);
     }
-    expect(headingMarkup).not.toMatch(/legacy|อุปกรณ์|สมัครเมื่อ|สะสม/);
+    expect(headingMarkup).not.toMatch(/legacy|อุปกรณ์|สมัครเมื่อ/);
     expect(page).toContain("min-w-[1320px]");
     expect(page).toContain("overflow-x-auto");
+  });
+
+  it("shows billing-period cases, cumulative standard-rate estimate, and average in the main table", () => {
+    expect(page).toContain("{u.billingPeriodSummaryCases} เคสสำเร็จ");
+    expect(page).toContain("u.billingPeriodActualApiCostThb.toFixed(2)");
+    expect(page).toContain("u.billingPeriodAverageApiCostPerSuccessfulCaseThb.toFixed(2)");
+    expect(page).toContain("ประมาณจาก token ตามราคามาตรฐาน ไม่ใช่ใบแจ้งหนี้ OpenAI");
   });
 
   it("explains the old counter in per-user details", () => {

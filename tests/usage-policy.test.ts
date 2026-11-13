@@ -17,10 +17,10 @@ const BASE: UsagePolicyUserFields = {
 };
 
 describe("getUsagePolicySnapshot", () => {
-  it("uses the full monthly 4x cap and treats a successful empty ledger as zero", () => {
+  it("uses the full monthly 5x cap and treats a successful empty ledger as zero", () => {
     const snapshot = getUsagePolicySnapshot(BASE, NOW);
     expect(snapshot).toMatchObject({
-      mode: "revenue_4x", capThb: 74.75, spendThb: 0, remainingThb: 74.75,
+      mode: "revenue_4x", capThb: 59.8, spendThb: 0, remainingThb: 59.8,
       allowed: true, status: "active", costEstimate: { status: "known", basis: "actual_api_standard_rates" },
       actualApiCostEstimate: { status: "known", estimatedCostThb: 0 },
     });
@@ -46,9 +46,9 @@ describe("getUsagePolicySnapshot", () => {
     expect(getUsagePolicySnapshot({ ...BASE, periodStartedAt: null }, NOW).mode).toBe("legacy_internal");
   });
 
-  it("uses the full annual price / 4 rather than a monthly slice", () => {
+  it("uses the full annual price / 5 rather than a monthly slice", () => {
     const snapshot = getUsagePolicySnapshot({ ...BASE, planId: "standard_yearly" }, NOW);
-    expect(snapshot.capThb).toBe(1497.5);
+    expect(snapshot.capThb).toBe(1198);
   });
 
   it("selects per-call rows for revenue mode and aggregate rows for legacy mode without double-counting", () => {
@@ -125,7 +125,7 @@ describe("getUsagePolicySnapshot", () => {
         outputTokens: 0, estimatedCostThb: 50,
       }],
     }, NOW);
-    expect(snapshot).toMatchObject({ mode: "revenue_4x", status: "expired", allowed: false, capThb: 74.75, spendThb: 0 });
+    expect(snapshot).toMatchObject({ mode: "revenue_4x", status: "expired", allowed: false, capThb: 59.8, spendThb: 0 });
   });
 
   it("resets grandfathered spend at the server-local calendar-month boundary", () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import type OpenAI from "openai";
@@ -70,12 +70,18 @@ function configureSummaryUser(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-20T12:00:00.000Z"));
   vi.resetAllMocks();
   mocks.openaiCreate.mockResolvedValue({ output_text: "Diagnosis: pneumonia" });
   mocks.feedbackCreate.mockResolvedValue({ id: "feedback-test-id" });
   mocks.feedbackFindMany.mockResolvedValue([]);
   mocks.adminAlert.mockResolvedValue(undefined);
   mocks.getSession.mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("AI privacy request boundaries", () => {
@@ -305,6 +311,12 @@ describe("AI privacy request boundaries", () => {
     expect(await response.json()).toMatchObject({ errorCode: "SUMMARY_MODEL_NOT_ALLOWED" });
     expect(mocks.openaiConstruct).not.toHaveBeenCalled();
     expect(mocks.openaiCreate).not.toHaveBeenCalled();
+  });
+
+  it("defaults standard summaries to gpt-5.6-sol and keeps explicit gpt-5.4 and fast gpt-5-mini allowed", () => {
+    const source = readFileSync("app/api/summarize/route.ts", "utf8");
+    expect(source).toContain('(fast ? "gpt-5-mini" : "gpt-5.6-sol")');
+    expect(source).toContain('"gpt-5-mini,gpt-5.6-sol,gpt-5.4"');
   });
 
   it("logs the first completed call and blocks a repair before it reaches OpenAI", async () => {

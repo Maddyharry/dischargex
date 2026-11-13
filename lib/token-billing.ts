@@ -44,6 +44,8 @@ function parseRate(value: string | undefined, fallback: number) {
 function resolveModelAlias(model: string) {
   const m = String(model || "").trim().toLowerCase();
   if (!m) return "";
+  if (m.startsWith("gpt-5.6-sol")) return "gpt-5.6-sol";
+  if (m.startsWith("gpt-5.6")) return "gpt-5.6";
   if (m.startsWith("gpt-5.5")) return "gpt-5.5";
   if (m.startsWith("gpt-5.4-mini")) return "gpt-5.4-mini";
   if (m.startsWith("gpt-5.4")) return "gpt-5.4";
@@ -64,6 +66,8 @@ function parseModelRateFromEnv(alias: string): ModelRateUsdPer1M | null {
 
 function getDefaultModelRateUsdPer1M(alias: string): ModelRateUsdPer1M | null {
   const table: Record<string, ModelRateUsdPer1M> = {
+    "gpt-5.6-sol": { input: 4, output: 20 },
+    "gpt-5.6": { input: 4, output: 20 },
     "gpt-5.5": { input: 5, output: 30 },
     "gpt-5.4": { input: 2.5, output: 15 },
     "gpt-5.4-mini": { input: 0.75, output: 4.5 },

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   session: vi.fn(), userFindMany: vi.fn(), userFindUnique: vi.fn(),
@@ -28,6 +28,8 @@ const user = {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-20T12:00:00.000Z"));
   vi.resetAllMocks();
   mocks.session.mockResolvedValue({ user: { role: "admin" } });
   mocks.userFindMany.mockResolvedValue([user]);
@@ -42,6 +44,10 @@ beforeEach(() => {
   mocks.paymentFindMany.mockResolvedValue([{ userId: "user-1", addCredits: 5, finalAmount: 109, createdAt: new Date("2026-10-13T00:00:00Z"), entitlementAppliedAt: new Date("2026-10-13T00:00:01Z"), reviewedBy: "stripe_webhook", stripePaymentIntentId: "pi_test" }]);
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("admin user usage counters", () => {
   it("reports generated summaries and ledger spend when legacy credits are zero", async () => {
     const response = await getUsers();
@@ -51,7 +57,9 @@ describe("admin user usage counters", () => {
     expect(body.users[0]).toMatchObject({
       totalGenerations: 55, usageCount: 0, summariesToday: 0, dailySummaryLimit: 40, summariesThisMonth: 55,
       lifetimeSummaries: 55, apiCostEstimateStatus: "known", apiCostEstimateThb: 0.63,
-      currentApiCostCapKind: "legacy_internal", currentApiCostCapThb: 3600, nextRenewalCapForecastThb: 272.5,
+      currentApiCostCapKind: "legacy_internal", currentApiCostCapThb: 3600, nextRenewalCapForecastThb: 218,
+      billingPeriodSummaryCases: 55, billingPeriodActualApiCostStatus: "known", billingPeriodActualApiCostThb: 0.63,
+      billingPeriodAverageApiCostPerSuccessfulCaseThb: 0.0115,
       boostPassesRemaining: 3, boostPassesPurchased: 5, boostPurchaseCount: 1, boostPurchaseRevenue: 109, boostPassesConsumed: 2,
     });
     expect(body.boostOverview).toMatchObject({ successfulPurchases: 1, passesSold: 5, revenueThb: 109, passesRemaining: 3, passesConsumed: 2 });
@@ -106,8 +114,86 @@ describe("admin user usage counters", () => {
     expect(body.users[0]).toMatchObject({
       revenue4xEligible: true,
       currentApiCostCapKind: "revenue_4x",
-      currentApiCostCapThb: 272.5,
-      nextRenewalCapForecastThb: 272.5,
+      currentApiCostCapThb: 218,
+      nextRenewalCapForecastThb: 218,
+    });
+  });
+
+  it("estimates full billing-period API cost from gpt-5.6 calls, deduplicates aggregates, and averages by successful cases", async () => {
+    const originalFx = process.env.API_COST_USD_TO_THB;
+    const originalTokenFx = process.env.TOKEN_USD_TO_THB;
+    process.env.API_COST_USD_TO_THB = "36";
+    delete process.env.TOKEN_USD_TO_THB;
+    mocks.usageCount.mockImplementation(({ where }: { where: { createdAt?: { gte?: Date; lt?: Date }; reason?: { in?: string[] } } }) => {
+      if (where.reason?.in && where.createdAt?.gte?.toISOString() === "2026-10-01T00:00:00.000Z" && where.createdAt.lt?.toISOString() === "2026-10-20T12:00:00.000Z") return Promise.resolve(2);
+      return Promise.resolve(55);
+    });
+    const common = { createdAt: new Date("2026-10-15T00:00:00.000Z"), referenceId: "job-a" };
+    mocks.ledgerFindMany.mockResolvedValue([
+      { ...common, model: "gpt-5.6-sol", source: "summary_provider_call", inputTokens: 300_000, outputTokens: 100_000, totalTokens: 400_000, estimatedCostThb: 1 },
+      { ...common, model: "gpt-5.6-sol", source: "summary_generate", inputTokens: 300_000, outputTokens: 100_000, totalTokens: 400_000, estimatedCostThb: 1 },
+      { ...common, model: "gpt-5-mini", source: "summary_image_ocr", inputTokens: 10_000, outputTokens: 0, totalTokens: 10_000, estimatedCostThb: 1 },
+      { ...common, referenceId: "failed-call", model: "gpt-5-mini", source: "summary_provider_call", inputTokens: 10_000, outputTokens: 0, totalTokens: 10_000, estimatedCostThb: 1 },
+      { ...common, createdAt: new Date("2026-10-20T12:00:00.000Z"), referenceId: "at-window-end", model: "gpt-5.6-sol", source: "summary_provider_call", inputTokens: 300_000, outputTokens: 100_000, totalTokens: 400_000, estimatedCostThb: 1 },
+      { ...common, createdAt: new Date("2026-10-21T00:00:00.000Z"), referenceId: "future-call", model: "gpt-5.6-sol", source: "summary_provider_call", inputTokens: 300_000, outputTokens: 100_000, totalTokens: 400_000, estimatedCostThb: 1 },
+    ]);
+    try {
+      const response = await getUsers();
+      const body = await response.json();
+      expect(body.users[0]).toMatchObject({
+        billingPeriodStartedAt: "2026-10-01T00:00:00.000Z",
+        billingPeriodEndsAt: "2026-10-31T00:00:00.000Z",
+        billingPeriodSummaryCases: 2,
+        billingPeriodActualApiCostStatus: "known",
+        billingPeriodActualApiCostThb: 194.58,
+        billingPeriodActualApiCostKnownSubtotalThb: 194.58,
+        billingPeriodActualApiCostRowCount: 3,
+        billingPeriodAverageApiCostPerSuccessfulCaseThb: 97.29,
+      });
+      const periodQuery = mocks.ledgerFindMany.mock.calls.find((call) => call[0].where.createdAt.gte?.toISOString() === "2026-10-01T00:00:00.000Z" && call[0].where.createdAt.lt?.toISOString() === "2026-10-20T12:00:00.000Z");
+      expect(periodQuery?.[0].where.createdAt).toMatchObject({
+        gte: new Date("2026-10-01T00:00:00.000Z"),
+        lt: new Date("2026-10-20T12:00:00.000Z"),
+      });
+    } finally {
+      if (originalFx === undefined) delete process.env.API_COST_USD_TO_THB;
+      else process.env.API_COST_USD_TO_THB = originalFx;
+      if (originalTokenFx === undefined) delete process.env.TOKEN_USD_TO_THB;
+      else process.env.TOKEN_USD_TO_THB = originalTokenFx;
+    }
+  });
+
+  it("reports unknown billing-period cost and average for unsupported models", async () => {
+    mocks.ledgerFindMany.mockResolvedValue([{
+      createdAt: new Date("2026-10-12T00:00:00Z"), source: "summary_provider_call", referenceId: "job-unknown",
+      model: "future-model", inputTokens: 10, outputTokens: 10, totalTokens: 20, estimatedCostThb: 1,
+    }]);
+    const response = await getUsers();
+    const body = await response.json();
+    expect(body.users[0]).toMatchObject({
+      billingPeriodActualApiCostStatus: "unknown",
+      billingPeriodActualApiCostThb: null,
+      billingPeriodActualApiCostKnownSubtotalThb: 0,
+      billingPeriodActualApiCostUnknownModelCount: 1,
+      billingPeriodAverageApiCostPerSuccessfulCaseThb: null,
+    });
+  });
+
+  it("returns an empty known cost window for a not-yet-started entitlement period", async () => {
+    mocks.userFindMany.mockResolvedValue([{
+      ...user,
+      periodStartedAt: new Date("2026-11-01T00:00:00.000Z"),
+      subscriptionExpiresAt: null,
+    }]);
+    mocks.ledgerFindMany.mockResolvedValue([]);
+    const response = await getUsers();
+    const body = await response.json();
+    expect(body.users[0]).toMatchObject({
+      billingPeriodSummaryCases: 0,
+      billingPeriodActualApiCostStatus: "known",
+      billingPeriodActualApiCostThb: 0,
+      billingPeriodActualApiCostRowCount: 0,
+      billingPeriodAverageApiCostPerSuccessfulCaseThb: null,
     });
   });
 

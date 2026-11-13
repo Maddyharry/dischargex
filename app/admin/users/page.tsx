@@ -23,6 +23,17 @@ type UserRow = {
   apiCostInvalidRowCount: number;
   apiCostRowCount: number | null;
   apiCostUncertainty: string[];
+  billingPeriodStartedAt: string;
+  billingPeriodEndsAt: string;
+  billingPeriodSummaryCases: number;
+  billingPeriodActualApiCostStatus: "known" | "unknown";
+  billingPeriodActualApiCostThb: number | null;
+  billingPeriodActualApiCostKnownSubtotalThb: number | null;
+  billingPeriodActualApiCostRowCount: number | null;
+  billingPeriodActualApiCostUnknownModelCount: number | null;
+  billingPeriodActualApiCostInvalidRowCount: number | null;
+  billingPeriodActualApiCostUncertainty: string[];
+  billingPeriodAverageApiCostPerSuccessfulCaseThb: number | null;
   apiCostSafeForEnforcement: boolean;
   revenue4xEligible: boolean;
   revenue4xEffectiveFrom: string;
@@ -330,8 +341,8 @@ export default function AdminUsersPage() {
                   <th className="w-[150px] px-4 py-3">ใช้วันนี้ / เพดานรายวัน</th>
                   <th className="w-[205px] px-4 py-3">วงเงิน AI รอบแพ็กเกจ</th>
                   <th className="w-[180px] px-4 py-3">Boost</th>
-                  <th className="w-[190px] px-4 py-3" title="ประมาณจาก model และ token ที่บันทึกไว้; ไม่ใช่ใบแจ้งหนี้ API จริง">
-                    ต้นทุน API ประเมิน
+                  <th className="w-[240px] px-4 py-3" title="ยอดสะสมทั้งรอบบิล คำนวณจาก token ตามราคามาตรฐาน; ไม่ใช่ใบแจ้งหนี้ OpenAI">
+                    ต้นทุน API ประเมินสะสมรอบบิล
                   </th>
                   <th className="w-[150px] px-4 py-3">วันจบรอบ</th>
                   <th className="w-[300px] px-4 py-3 text-right">จัดการ</th>
@@ -362,6 +373,20 @@ export default function AdminUsersPage() {
                               <span className="font-medium text-slate-200">เครดิตรอบเดิม (หน่วยภายใน): </span>
                               {u.usageCount} / {u.planTotal} หน่วย
                               <p className="mt-1 text-slate-500">ไม่ใช่จำนวนเคสหรือเงินบาท; รอบที่จ่ายก่อนนโยบายใหม่อาจยังถูกจำกัดด้วยเครดิตนี้และวงเงินภายใน 3600 หน่วยร่วมกัน ส่วนค่าประเมิน API แสดงแยกต่างหาก</p>
+                            </div>
+                            <div className="border-t border-slate-800 pt-2">
+                              <div className="font-medium text-slate-200">ยอดสะสมรอบบิล</div>
+                              <div>ช่วง {new Date(u.billingPeriodStartedAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })} – {new Date(u.billingPeriodEndsAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</div>
+                              <div>สรุปสำเร็จ {u.billingPeriodSummaryCases} เคส</div>
+                              <div>
+                                ต้นทุน API ประเมินสะสม: {u.billingPeriodActualApiCostStatus === "known" && u.billingPeriodActualApiCostThb !== null
+                                  ? `฿${u.billingPeriodActualApiCostThb.toFixed(4)} จาก ${u.billingPeriodActualApiCostRowCount} รายการ`
+                                  : `ไม่ทราบทั้งหมด · รวมส่วนที่ประเมินได้ ฿${u.billingPeriodActualApiCostKnownSubtotalThb?.toFixed(4) ?? "ไม่ทราบ"}`}
+                              </div>
+                              <div>เฉลี่ยต่อเคสสำเร็จ: {u.billingPeriodAverageApiCostPerSuccessfulCaseThb === null ? "ไม่ทราบ" : `฿${u.billingPeriodAverageApiCostPerSuccessfulCaseThb.toFixed(4)}`}; รวมค่าใช้จ่ายจากการเรียก API ในรอบ แม้บางรายการไม่เกิดเคสสำเร็จ</div>
+                              <p className="text-slate-500">ประมาณจาก token ตามราคามาตรฐาน ไม่ใช่ใบแจ้งหนี้ OpenAI</p>
+                              {u.billingPeriodActualApiCostUnknownModelCount || u.billingPeriodActualApiCostInvalidRowCount ? <div className="text-amber-300">รุ่นไม่รองรับ {u.billingPeriodActualApiCostUnknownModelCount ?? "ไม่ทราบ"} · แถวข้อมูลผิดรูปแบบ {u.billingPeriodActualApiCostInvalidRowCount ?? "ไม่ทราบ"}</div> : null}
+                              {u.billingPeriodActualApiCostUncertainty.length > 0 ? <ul className="list-inside list-disc text-amber-300">{u.billingPeriodActualApiCostUncertainty.map((item) => <li key={item}>{item}</li>)}</ul> : null}
                             </div>
                             <div className="border-t border-slate-800 pt-2">
                               <div className="font-medium text-slate-200">รายละเอียดวงเงินและต้นทุน</div>
@@ -407,14 +432,12 @@ export default function AdminUsersPage() {
                         <div className="text-slate-500">ซื้อ {u.boostPassesPurchased} · ใช้ {u.boostPassesConsumed}</div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-300">
-                        {u.apiCostEstimateStatus === "known" && u.apiCostSafeForEnforcement && u.apiCostEstimateThb !== null ? <>
-                          <div className="font-semibold tabular-nums text-slate-100">฿{u.apiCostEstimateThb.toFixed(2)}</div>
-                          <span className="text-emerald-300">ประเมินได้ · {u.apiCostRowCount} รายการ</span>
-                        </> : <>
-                          <div className="font-semibold tabular-nums text-amber-200">ประเมินได้บางส่วน ฿{u.apiCostKnownSubtotalThb.toFixed(2)}</div>
-                          <span className="text-amber-300">ข้อมูลไม่ครบ · ดูรายละเอียด</span>
-                        </>}
-                        <div className="text-[11px] text-slate-500">ไม่ใช่ใบแจ้งหนี้ API</div>
+                        <div>ช่วง {new Date(u.billingPeriodStartedAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })} – {new Date(u.billingPeriodEndsAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</div>
+                        <div className="font-semibold tabular-nums text-slate-100">{u.billingPeriodSummaryCases} เคสสำเร็จ</div>
+                        {u.billingPeriodActualApiCostStatus === "known" && u.billingPeriodActualApiCostThb !== null ? <div className="font-semibold tabular-nums text-cyan-100">฿{u.billingPeriodActualApiCostThb.toFixed(2)} ประเมินสะสม</div> : <div className="font-semibold tabular-nums text-amber-200">{u.billingPeriodActualApiCostKnownSubtotalThb === null ? "ยอดประเมินไม่ทราบ" : `ยอดประเมินบางส่วน ฿${u.billingPeriodActualApiCostKnownSubtotalThb.toFixed(2)}`}</div>}
+                        <div>เฉลี่ย {u.billingPeriodAverageApiCostPerSuccessfulCaseThb === null ? "ไม่ทราบ" : `฿${u.billingPeriodAverageApiCostPerSuccessfulCaseThb.toFixed(2)}`} / เคส</div>
+                        <div className="text-[11px] text-slate-500">ประมาณจาก token ตามราคามาตรฐาน ไม่ใช่ใบแจ้งหนี้ OpenAI</div>
+                        {u.billingPeriodActualApiCostStatus === "unknown" ? <div className="text-amber-300">ข้อมูลไม่ครบ · ดูรายละเอียด</div> : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-300">
                         <div>{new Date(u.currentPeriodEndsAt).toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok" })}</div>

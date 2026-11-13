@@ -16,7 +16,7 @@ export type ApiTokenUsage = {
 /** Rollout starts at midnight Thailand time; earlier paid periods are grandfathered. */
 export const EFFECTIVE_FROM = "2026-10-19T00:00:00+07:00";
 
-export function isRevenue4xEligible(
+export function isRevenue5xEligible(
   periodStartedAt: Date | string | null | undefined,
 ): boolean {
   if (periodStartedAt == null) return false;
@@ -84,7 +84,7 @@ export type PlanBillingInterval = "monthly" | "yearly";
 export type PlanApiCostCapForecast = {
   planPriceThb: number;
   billingInterval: PlanBillingInterval;
-  revenueMultiple: 4;
+  revenueMultiple: 5;
   apiCostCapThb: number;
   periodLabel: "billing_month" | "billing_year";
 };
@@ -92,6 +92,8 @@ export type PlanApiCostCapForecast = {
 type ModelRates = { input: number; cachedInput: number; output: number };
 
 const USD_PER_MILLION_TOKENS: Readonly<Record<string, ModelRates>> = {
+  "gpt-5.6-sol": { input: 4, cachedInput: 0.4, output: 20 },
+  "gpt-5.6": { input: 4, cachedInput: 0.4, output: 20 },
   "gpt-5.4": { input: 2.5, cachedInput: 0.25, output: 15 },
   "gpt-5.4-mini": { input: 0.75, cachedInput: 0.075, output: 4.5 },
   "gpt-5-mini": { input: 0.25, cachedInput: 0.025, output: 2 },
@@ -102,6 +104,7 @@ const USD_PER_MILLION_TOKENS: Readonly<Record<string, ModelRates>> = {
 
 const MILLION = 1_000_000;
 const GPT_54_LONG_CONTEXT_THRESHOLD = 272_000;
+const GPT_56_LONG_CONTEXT_THRESHOLD = 272_000;
 const GPT_54_LONG_CONTEXT_INPUT_MULTIPLIER = 2;
 const GPT_54_LONG_CONTEXT_OUTPUT_MULTIPLIER = 1.5;
 const DEFAULT_USD_TO_THB = 36;
@@ -127,7 +130,7 @@ export function resolveApiCostModelAlias(model: string): string | null {
   const normalized = String(model ?? "").trim().toLowerCase();
   if (Object.hasOwn(USD_PER_MILLION_TOKENS, normalized)) return normalized;
 
-  const dated = /^(gpt-(?:5\.4(?:-mini)?|5-mini|4\.1-mini|4o(?:-mini)?))-(\d{4}-\d{2}-\d{2})$/.exec(
+  const dated = /^(gpt-(?:5\.6-sol|5\.6|5\.4(?:-mini)?|5-mini|4\.1-mini|4o(?:-mini)?))-(\d{4}-\d{2}-\d{2})$/.exec(
     normalized,
   );
   if (!dated || !isValidDateSuffix(dated[2])) return null;
@@ -197,7 +200,7 @@ export function estimateActualApiCostThbByModel(
   if (!fx) return { status: "unknown", model, reason: "invalid_fx", estimatedCostThb: null };
 
   const rates = USD_PER_MILLION_TOKENS[modelAlias];
-  const longContextMultiplierApplied = modelAlias === "gpt-5.4" && inputTokens > GPT_54_LONG_CONTEXT_THRESHOLD;
+  const longContextMultiplierApplied = (modelAlias === "gpt-5.4" && inputTokens > GPT_54_LONG_CONTEXT_THRESHOLD) || ((modelAlias === "gpt-5.6-sol" || modelAlias === "gpt-5.6") && inputTokens > GPT_56_LONG_CONTEXT_THRESHOLD);
   const inputMultiplier = longContextMultiplierApplied ? GPT_54_LONG_CONTEXT_INPUT_MULTIPLIER : 1;
   const outputMultiplier = longContextMultiplierApplied ? GPT_54_LONG_CONTEXT_OUTPUT_MULTIPLIER : 1;
   const uncachedInputTokens = inputTokens - cachedInputTokens;
@@ -275,8 +278,8 @@ export function estimateActualApiCostThbFromLedgerRows(
       knownUsd += perCall.estimatedCostUsd;
       continue;
     }
-    if (alias === "gpt-5.4" && inputTokens > GPT_54_LONG_CONTEXT_THRESHOLD) {
-      uncertainty.add("Large gpt-5.4 ledger row may combine calls; per-call long-context charges cannot be determined from aggregate tokens.");
+    if ((alias === "gpt-5.4" && inputTokens > GPT_54_LONG_CONTEXT_THRESHOLD) || ((alias === "gpt-5.6-sol" || alias === "gpt-5.6") && inputTokens > GPT_56_LONG_CONTEXT_THRESHOLD)) {
+      uncertainty.add(`Large ${alias} ledger row may combine calls; per-call long-context charges cannot be determined from aggregate tokens.`);
     }
     const rates = USD_PER_MILLION_TOKENS[alias];
     knownUsd += (
@@ -305,13 +308,19 @@ export function estimateActualApiCostThbFromLedgerRows(
   };
 }
 
-/** Full paid billing-period cap at a 4x revenue-to-cost target. */
-export function forecastRevenue4xPeriodCostCapThb(planPriceThb: number): number | null {
+/** Full paid billing-period cap at the approved 5x revenue-to-cost target. */
+export function forecastRevenue5xPeriodCostCapThb(planPriceThb: number): number | null {
   if (!Number.isFinite(planPriceThb) || planPriceThb < 0) return null;
-  return roundThb(planPriceThb / 4);
+  return roundThb(planPriceThb / 5);
 }
 
-/** Forecast the maximum API cost at a 4x revenue-to-cost ratio. */
+/** @deprecated Historical import name retained for existing callers; behavior is the approved 5x cap. */
+export const isRevenue4xEligible = isRevenue5xEligible;
+
+/** @deprecated Historical import name retained for existing callers; behavior is the approved 5x cap. */
+export const forecastRevenue4xPeriodCostCapThb = forecastRevenue5xPeriodCostCapThb;
+
+/** Forecast the maximum API cost at a 5x revenue-to-cost ratio. */
 export function forecastApiCostCapThbFromPlanPrice(input: {
   priceThb: number;
   billingInterval: PlanBillingInterval;
@@ -319,11 +328,11 @@ export function forecastApiCostCapThbFromPlanPrice(input: {
   if (!Number.isFinite(input.priceThb) || input.priceThb < 0) {
     throw new RangeError("priceThb must be a finite non-negative amount");
   }
-  const divisor = 4;
+  const divisor = 5;
   return {
     planPriceThb: input.priceThb,
     billingInterval: input.billingInterval,
-    revenueMultiple: 4,
+    revenueMultiple: 5,
     apiCostCapThb: roundThb(input.priceThb / divisor),
     periodLabel: input.billingInterval === "yearly" ? "billing_year" : "billing_month",
   };

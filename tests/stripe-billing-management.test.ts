@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 
 type MockSubscription = {
@@ -81,6 +81,8 @@ function request(email = "a@example.test") {
 
 describe("Stripe billing management safety", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-20T12:00:00.000Z"));
     vi.clearAllMocks();
     process.env.APP_ORIGIN = "https://app.example.test";
     process.env.STRIPE_PRICE_BASIC_MONTHLY = "price-current";
@@ -119,6 +121,10 @@ describe("Stripe billing management safety", () => {
         { start_date: END, items: [{ price: "price-target", quantity: 1 }] },
       ],
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("uses Basil item-level timestamps before legacy root fields", () => {

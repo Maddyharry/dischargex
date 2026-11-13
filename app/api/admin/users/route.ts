@@ -15,6 +15,7 @@ import { getPlanTokenBudgetThb } from "@/lib/token-billing";
 import { getUsagePolicySnapshot, selectUsagePolicyLedgerRows, type UsagePolicyLedgerRow } from "@/lib/usage-policy";
 import { isStripeVerifiedBoostPayment } from "@/lib/stripe-boost-payment";
 import {
+  estimateActualApiCostThbFromLedgerRows,
   EFFECTIVE_FROM,
   forecastRevenue4xPeriodCostCapThb,
   isRevenue4xEligible,
@@ -84,6 +85,9 @@ export async function GET() {
         const nextRenewalCapForecastThb = paidPlan ? forecastRevenue4xPeriodCostCapThb(planDefinition.priceThb) : null;
         const { start: periodStart, end: fallbackPeriodEnd } = getPeriodBounds(periodStartDate, normalizedPlanId);
         const periodEnd = u.subscriptionExpiresAt ?? fallbackPeriodEnd;
+        const billingPeriodStart = periodStart;
+        const billingPeriodEnd = periodEnd;
+        const billingPeriodWindowEnd = new Date(Math.min(now.getTime(), billingPeriodEnd.getTime()));
         const isExpired = now.getTime() > periodEnd.getTime();
         const { cycleStart, cycleEnd } = getCreditCycleBounds(periodStart, normalizedPlanId, now);
         const cycleWindowEnd = cycleEnd.getTime() > periodEnd.getTime() ? periodEnd : cycleEnd;
@@ -105,6 +109,58 @@ export async function GET() {
           prisma.usageLog.count({ where: { userId: u.id, reason: { in: summaryReasons } } }),
           prisma.usageLog.aggregate({ where: { userId: u.id, addonCreditsUsed: { gt: 0 } }, _sum: { addonCreditsUsed: true }, _max: { createdAt: true } }),
         ]);
+        const billingPeriodSummaryCases = billingPeriodWindowEnd.getTime() <= billingPeriodStart.getTime()
+          ? 0
+          : await prisma.usageLog.count({
+              where: {
+                userId: u.id,
+                reason: { in: summaryReasons },
+                createdAt: { gte: billingPeriodStart, lt: billingPeriodWindowEnd },
+              },
+            });
+        let billingPeriodCostStatus: "known" | "unknown" = "unknown";
+        let billingPeriodCostThb: number | null = null;
+        let billingPeriodKnownSubtotalThb: number | null = null;
+        let billingPeriodCostRowCount: number | null = null;
+        let billingPeriodUnknownModelCount: number | null = null;
+        let billingPeriodInvalidRowCount: number | null = null;
+        let billingPeriodCostUncertainty: string[] = ["Billing period token ledger could not be read."];
+        try {
+          const periodLedger = await prisma.tokenUsageLedger.findMany({
+            where: {
+              userId: u.id,
+              createdAt: { gte: billingPeriodStart, lt: billingPeriodWindowEnd },
+            },
+            select: { createdAt: true, model: true, inputTokens: true, outputTokens: true, totalTokens: true, estimatedCostThb: true, source: true, referenceId: true },
+          });
+          const inPeriodLedger = periodLedger.filter((row) => {
+            const createdAt = row.createdAt.getTime();
+            return createdAt >= billingPeriodStart.getTime() && createdAt < billingPeriodWindowEnd.getTime();
+          });
+          const actualCostRows = selectUsagePolicyLedgerRows(inPeriodLedger, "revenue_4x");
+          const estimate = estimateActualApiCostThbFromLedgerRows(actualCostRows.map((row) => ({
+            createdAt: row.createdAt,
+            model: row.model ?? "",
+            inputTokens: row.inputTokens,
+            outputTokens: row.outputTokens,
+            totalTokens: row.totalTokens,
+            source: row.source,
+            referenceId: row.referenceId,
+          })));
+          billingPeriodCostStatus = estimate.status;
+          billingPeriodCostThb = estimate.estimatedCostThb;
+          billingPeriodKnownSubtotalThb = estimate.knownSubtotalThb;
+          billingPeriodCostRowCount = estimate.rowCount;
+          billingPeriodUnknownModelCount = estimate.unknownModelCount;
+          billingPeriodInvalidRowCount = estimate.invalidRowCount;
+          billingPeriodCostUncertainty = estimate.uncertainty;
+        } catch {
+          // Keep failed reads unknown; never report an empty ledger as zero after a query failure.
+        }
+        const billingPeriodAverageCost = billingPeriodCostStatus === "known" &&
+          billingPeriodCostThb !== null && billingPeriodSummaryCases > 0
+          ? Number((billingPeriodCostThb / billingPeriodSummaryCases).toFixed(4))
+          : null;
         const userAddonPayments = successfulAddonPayments.filter((payment) => payment.userId === u.id);
         const purchasedPasses = userAddonPayments.reduce((sum, payment) => sum + (payment.addCredits ?? 0), 0);
         const addonRevenue = userAddonPayments.reduce((sum, payment) => sum + (payment.finalAmount ?? 0), 0);
@@ -161,6 +217,17 @@ export async function GET() {
           apiCostInvalidRowCount: apiCostEstimate.invalidRowCount,
           apiCostRowCount,
           apiCostUncertainty: apiCostEstimate.uncertainty,
+          billingPeriodStartedAt: billingPeriodStart.toISOString(),
+          billingPeriodEndsAt: billingPeriodEnd.toISOString(),
+          billingPeriodSummaryCases,
+          billingPeriodActualApiCostStatus: billingPeriodCostStatus,
+          billingPeriodActualApiCostThb: billingPeriodCostThb,
+          billingPeriodActualApiCostKnownSubtotalThb: billingPeriodKnownSubtotalThb,
+          billingPeriodActualApiCostRowCount: billingPeriodCostRowCount,
+          billingPeriodActualApiCostUnknownModelCount: billingPeriodUnknownModelCount,
+          billingPeriodActualApiCostInvalidRowCount: billingPeriodInvalidRowCount,
+          billingPeriodActualApiCostUncertainty: billingPeriodCostUncertainty,
+          billingPeriodAverageApiCostPerSuccessfulCaseThb: billingPeriodAverageCost,
           revenue4xEligible,
           revenue4xEffectiveFrom: EFFECTIVE_FROM,
           currentApiCostCapThb: policy.capThb,
