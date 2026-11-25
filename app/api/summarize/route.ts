@@ -55,8 +55,9 @@ import { getTrialExpiredPolicy } from "@/lib/trial-expired-policy";
 import { callModelJSON, SummaryModelError, type SummaryModelCallOptions } from "@/lib/summary-model";
 import { estimateActualApiCostThbByModel, isRevenue4xEligible, resolveApiCostModelAlias } from "@/lib/api-cost";
 import { getUsagePolicySnapshot, selectUsagePolicyLedgerRows, type UsagePolicyLedgerRow } from "@/lib/usage-policy";
-import { evaluateBoostGate, getBoostPassesRequired, projectBoostCaseCost } from "@/lib/boost-policy";
+import { evaluateBoostGate, getBoostPassesRequired } from "@/lib/boost-policy";
 import { claimFirstCaseAnalyticsToken } from "@/lib/first-case-analytics";
+import { boundSummaryOutputTokens, getSummaryModelMaxOutputTokens } from "@/lib/summary-output-budget";
 
 export const runtime = "nodejs";
 
@@ -116,10 +117,6 @@ const BASIC_PLAN_LOCKED_KEYS = new Set([
 ]);
 
 const DEVICE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
-// Keep the request bounded by the provider context window without silently
-// dropping chart lines. The UI receives an actionable long-case response.
-const MAX_SUMMARY_CLINICAL_CHARS = 80_000;
-
 type Block = {
   key: string;
   title: string;
@@ -1401,46 +1398,38 @@ export async function POST(req: Request) {
       }
     }
 
-    const maxOutputTokens = fast ? 2_000 : 4_000;
-    let boostProjectedCostThb = 0;
+    // Leave room for the full structured summary. A single regeneration may use
+    // a larger bounded cap when the provider reports max_output_tokens.
+    const modelMaxOutputTokens = getSummaryModelMaxOutputTokens(model);
+    if (!modelMaxOutputTokens) return json({ error: "ไม่ทราบขอบเขตผลลัพธ์ของโมเดลที่เลือก", errorCode: "SUMMARY_MODEL_NOT_ALLOWED" }, 400);
     let boostActualCostThb = 0;
     const boostCostAllowanceThb = estimatedCreditsForCase * 4.36;
-    const guardProviderCall = async (input: string | number, outputTokens: number, providerModel: string) => {
-      if (isAdminUser) return;
+    const guardProviderCall = async (input: string | number, outputTokens: number, providerModel: string): Promise<number> => {
+      if (isAdminUser) return outputTokens;
       const snapshot = await loadUsagePolicy();
+      const projectedInputTokens = (typeof input === "number" ? input : new TextEncoder().encode(input).length) + 512;
+      let remainingThb: number | null;
+      let basis: "actual_api" | "legacy_internal";
       if (useBoostForCase) {
         if (snapshot.status !== "active" || snapshot.costEstimate.status !== "known" || !snapshot.costEstimate.safeForEnforcement) throw new Error("USAGE_POLICY_UNAVAILABLE");
-        const projectedInputTokens = (typeof input === "number" ? input : new TextEncoder().encode(input).length) + 512;
-        const projected = estimateActualApiCostThbByModel({ inputTokens: projectedInputTokens, outputTokens, totalTokens: projectedInputTokens + outputTokens }, providerModel);
-        const projection = projectBoostCaseCost({ projectedSoFarThb: boostProjectedCostThb, nextCallCostThb: projected.status === "known" ? projected.estimatedCostThb : null, passes: estimatedCreditsForCase, usageSafe: projected.status === "known" });
-        if (!projection.allowed) throw new Error(projection.reason === "unknown" ? "BOOST_USAGE_UNAVAILABLE" : "BOOST_CASE_COST_LIMIT");
-        boostProjectedCostThb = projection.projectedTotalThb!;
-        return;
-      }
-      if (!snapshot.allowed || snapshot.remainingThb == null) {
-        throw new Error(snapshot.costEstimate.status === "unknown"
-          ? "USAGE_POLICY_UNAVAILABLE"
-          : snapshot.status === "expired" ? "SUBSCRIPTION_NOT_ACTIVE"
-            : snapshot.mode === "revenue_4x" ? "API_COST_TARGET_REACHED" : "USAGE_POLICY_LIMIT_REACHED");
-      }
-      const projectedInputTokens = (typeof input === "number" ? input : new TextEncoder().encode(input).length) + 512;
-      if (snapshot.mode === "revenue_4x") {
-        const projected = estimateActualApiCostThbByModel({ inputTokens: projectedInputTokens, outputTokens, totalTokens: projectedInputTokens + outputTokens }, providerModel);
-        if (projected.status !== "known") throw new Error("API_COST_TARGET_REACHED");
-        if (projected.estimatedCostThb > snapshot.remainingThb) {
-          throw new Error("API_COST_TARGET_REACHED");
-        }
+        remainingThb = boostCostAllowanceThb - boostActualCostThb;
+        basis = "actual_api";
       } else {
-        const projected = estimateTokenBillingThbByModel({ inputTokens: projectedInputTokens, outputTokens, totalTokens: projectedInputTokens + outputTokens }, providerModel);
-        if (projected.estimatedCostThb > snapshot.remainingThb) {
-          throw new Error("USAGE_POLICY_LIMIT_REACHED");
+        if (!snapshot.allowed || snapshot.remainingThb == null) {
+          throw new Error(snapshot.costEstimate.status === "unknown" ? "USAGE_POLICY_UNAVAILABLE" : snapshot.status === "expired" ? "SUBSCRIPTION_NOT_ACTIVE" : snapshot.mode === "revenue_4x" ? "API_COST_TARGET_REACHED" : "USAGE_POLICY_LIMIT_REACHED");
         }
+        remainingThb = snapshot.remainingThb;
+        basis = snapshot.mode === "revenue_4x" ? "actual_api" : "legacy_internal";
       }
+      const bounded = boundSummaryOutputTokens({ model: providerModel, inputTokens: projectedInputTokens, remainingThb, basis, modelMaxOutputTokens });
+      if (bounded == null) throw new Error(useBoostForCase ? "BOOST_CASE_COST_LIMIT" : basis === "actual_api" ? "API_COST_TARGET_REACHED" : "USAGE_POLICY_LIMIT_REACHED");
+      return bounded;
     };
     const summaryCallOptions = {
-      max_output_tokens: maxOutputTokens,
+      max_output_tokens: modelMaxOutputTokens,
+      retry_max_output_tokens: modelMaxOutputTokens,
       beforeCall: async ({ input, maxOutputTokens: outputLimit }: { input: string; maxOutputTokens: number }) => {
-        await guardProviderCall(input, outputLimit, model);
+        return guardProviderCall(input, outputLimit, model);
       },
       onCompletedCall: async (usage: TokenUsageSummary, purpose: "initial" | "json_repair", usageAvailable: boolean) => {
         if (!userId) return;
@@ -1548,12 +1537,11 @@ export async function POST(req: Request) {
     ]
       .filter(Boolean)
       .join("\n\n");
-    const requiredCreditsForCase = mode === "generate"
-      ? getBoostPassesRequired({ totalInputChars: mergedRaw.length, imageCount: safeImageInputs.length })
-      : 0;
-    if (useBoostForCase && requiredCreditsForCase > estimatedCreditsForCase) {
-      return json({ error: "เคสนี้ต้องใช้ Boost 2 สิทธิ์ กรุณากดยืนยันอีกครั้งหลังตรวจสอบสิทธิ์คงเหลือ", errorCode: "BOOST_PASSES_REQUIRED", requiredBoostPasses: requiredCreditsForCase, canPurchaseBoost: true, boostAvailable: extraCredits >= requiredCreditsForCase }, 402);
-    }
+    // Credit tier is based on the original user-provided text, matching the
+    // pre-OCR gate above. Do not count model-context wrapper labels or OCR
+    // output here; an attached image already selects the 2-credit tier.
+    const requiredCreditsForCase = mode === "generate" ? estimatedCreditsForCase : 0;
+    // This intentionally reuses the pre-OCR estimate; it cannot exceed itself.
     if (useBoostForCase && extraCredits < requiredCreditsForCase) {
       const snapshot = await loadUsagePolicy();
       return json({ error: "Boost คงเหลือไม่พอสำหรับเคสนี้ กรุณาซื้อ Boost เพิ่มหรือรอรอบแพ็กเกจรีเซ็ต", errorCode: "BOOST_CREDITS_INSUFFICIENT", resetAt: snapshot.resetAt, boostAvailable: true }, 402);
@@ -1579,15 +1567,6 @@ export async function POST(req: Request) {
 
     const preprocess = preprocessClinicalText(mergedRaw);
     const clinical = deidentify(preprocess.cleaned);
-    if (clinical.length > MAX_SUMMARY_CLINICAL_CHARS) {
-      return json({
-        error: "เคสนี้มีข้อมูลยาวเกินขอบเขตการประมวลผล กรุณาแบ่งข้อความเป็นช่วงสำคัญแล้วส่งใหม่ ระบบไม่ได้ตัดข้อมูลออกให้อัตโนมัติ",
-        errorCode: "SUMMARY_INPUT_TOO_LONG",
-        inputChars: clinical.length,
-        maxInputChars: MAX_SUMMARY_CLINICAL_CHARS,
-        requiresShorterInput: true,
-      }, 413);
-    }
     const dateEvidence = extractSummaryDates(preprocess.cleaned);
     const admit = dateEvidence.admit.value;
     const discharge = dateEvidence.discharge.value;
@@ -2380,7 +2359,7 @@ export async function POST(req: Request) {
     }
     return json(
       {
-        error: modelErrorCode === "MODEL_EMPTY_OUTPUT" ? "โมเดลไม่ส่งผลลัพธ์กลับมา กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "MODEL_INVALID_JSON" ? "โมเดลส่งผลลัพธ์ไม่อยู่ในรูปแบบที่ปลอดภัย กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "MODEL_REPAIR_INVALID_JSON" ? "ระบบตรวจสอบผลลัพธ์จากโมเดลไม่ผ่าน กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "PROVIDER_TIMEOUT" ? "ผู้ให้บริการ AI ใช้เวลานานเกินกำหนด กรุณาลองใหม่อีกครั้ง" : policyErrorCode === "USAGE_POLICY_UNAVAILABLE" || policyErrorCode === "BOOST_USAGE_UNAVAILABLE" ? "ไม่สามารถตรวจสอบการใช้งานได้อย่างปลอดภัย กรุณาลองใหม่ภายหลัง" : policyErrorCode === "BOOST_CASE_COST_LIMIT" ? "เคสนี้เกินขอบเขตการใช้งาน Boost กรุณาใช้ข้อมูลสั้นลงหรือสิทธิ์เพิ่ม" : quotaBudgetReached ? "วงเงิน AI รอบนี้ครบแล้ว กรุณารอตามวันรีเซ็ตรอบแพ็กเกจ หรือซื้อ Boost เพื่อทำเคสต่อ" : policyBlocked ? "โควตาหรือวงเงินสำหรับคำขอนี้ไม่เพียงพอ กรุณาลองใหม่ในรอบถัดไป" : "ขออภัย ระบบสรุปชาร์จขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
+        error: modelErrorCode === "MODEL_EMPTY_OUTPUT" ? "โมเดลไม่ส่งผลลัพธ์กลับมา กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "MODEL_INVALID_JSON" ? "โมเดลส่งผลลัพธ์ไม่อยู่ในรูปแบบที่ปลอดภัย กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "MODEL_REPAIR_INVALID_JSON" ? "ระบบตรวจสอบผลลัพธ์จากโมเดลไม่ผ่าน กรุณาลองใหม่อีกครั้ง" : modelErrorCode === "MODEL_OUTPUT_INCOMPLETE" ? "ผลลัพธ์ยาวเกินขอบเขตที่ระบบรองรับในครั้งนี้ กรุณาติดต่อผู้ดูแลระบบพร้อมเวลาที่เกิดปัญหา" : modelErrorCode === "PROVIDER_CONTEXT_LIMIT" ? "ข้อมูลเคสเกิน context ที่ผู้ให้บริการรองรับ ระบบไม่ได้ตัดข้อมูลออกอัตโนมัติ กรุณาติดต่อผู้ดูแลระบบพร้อมเวลาที่เกิดปัญหา" : modelErrorCode === "PROVIDER_TIMEOUT" ? "ผู้ให้บริการ AI ใช้เวลานานเกินกำหนด กรุณาลองใหม่อีกครั้ง" : policyErrorCode === "USAGE_POLICY_UNAVAILABLE" || policyErrorCode === "BOOST_USAGE_UNAVAILABLE" ? "ไม่สามารถตรวจสอบการใช้งานได้อย่างปลอดภัย กรุณาลองใหม่ภายหลัง" : policyErrorCode === "BOOST_CASE_COST_LIMIT" ? "เคสนี้เกินขอบเขตการใช้งาน Boost กรุณาใช้ข้อมูลสั้นลงหรือสิทธิ์เพิ่ม" : quotaBudgetReached ? "วงเงิน AI รอบนี้ครบแล้ว กรุณารอตามวันรีเซ็ตรอบแพ็กเกจ หรือซื้อ Boost เพื่อทำเคสต่อ" : policyBlocked ? "โควตาหรือวงเงินสำหรับคำขอนี้ไม่เพียงพอ กรุณาลองใหม่ในรอบถัดไป" : "ขออภัย ระบบสรุปชาร์จขัดข้องชั่วคราว กรุณาลองใหม่ภายหลัง",
         errorCode,
         ...(policyErrorCode !== "SUBSCRIPTION_NOT_ACTIVE" && policyResetAt ? { resetAt: policyResetAt } : {}),
         ...(quotaBudgetReached && boostOfferUsable && requiredBoostPassesForCase > 0 ? {

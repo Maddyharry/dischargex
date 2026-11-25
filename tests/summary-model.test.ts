@@ -96,4 +96,73 @@ describe("summary model JSON boundary", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
+  it("raises the retry budget for an incomplete initial response and preserves usage callbacks", async () => {
+    const openai = fakeOpenAI([
+      { output_text: '{"partial":', status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage },
+      { output_text: '{"ok":true}', usage },
+    ]);
+    const beforeCall = vi.fn().mockResolvedValue(undefined);
+    const onCompletedCall = vi.fn().mockResolvedValue(undefined);
+    const result = await callModelJSON<{ ok: boolean }>(openai, "gpt-test", "system", "evidence", {
+      max_output_tokens: 4000,
+      retry_max_output_tokens: 12000,
+      beforeCall,
+      onCompletedCall,
+    });
+    expect(result.data).toEqual({ ok: true });
+    expect((openai.responses.create as ReturnType<typeof vi.fn>).mock.calls[0][0].max_output_tokens).toBe(4000);
+    expect((openai.responses.create as ReturnType<typeof vi.fn>).mock.calls[1][0].max_output_tokens).toBe(12000);
+    expect(beforeCall.mock.calls.map((call) => call[0].maxOutputTokens)).toEqual([4000, 12000]);
+    expect(onCompletedCall).toHaveBeenCalledTimes(2);
+  });
+
+  it("classifies a capped retry response distinctly with safe diagnostics", async () => {
+    const openai = fakeOpenAI([
+      { output_text: "invalid", usage },
+      { output_text: '{"partial":', status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage, _request_id: "req-retry" },
+    ]);
+    await expect(callModelJSON(openai, "gpt-test", "system", "evidence", {
+      max_output_tokens: 4000,
+      retry_max_output_tokens: 12000,
+    })).rejects.toMatchObject({
+      code: "MODEL_OUTPUT_INCOMPLETE",
+      diagnostics: { incompleteReason: "max_output_tokens", phase: "json_repair", requestId: "req-retry" },
+    });
+    expect(openai.responses.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("classifies a capped response distinctly when no higher retry budget is available", async () => {
+    const openai = fakeOpenAI([{ output_text: '{"partial":', status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage }]);
+    await expect(callModelJSON(openai, "gpt-test", "system", "evidence", {
+      max_output_tokens: 12000,
+      retry_max_output_tokens: 12000,
+    })).rejects.toMatchObject({
+      code: "MODEL_OUTPUT_INCOMPLETE",
+      diagnostics: { incompleteReason: "max_output_tokens", phase: "initial" },
+    });
+    expect(openai.responses.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not accept syntactically valid JSON from an incomplete response", async () => {
+    const openai = fakeOpenAI([{ output_text: '{"ok":true}', status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage }]);
+    await expect(callModelJSON(openai, "gpt-test", "system", "evidence", {
+      max_output_tokens: 4000,
+      retry_max_output_tokens: 4000,
+    })).rejects.toMatchObject({ code: "MODEL_OUTPUT_INCOMPLETE" });
+  });
+
+  it("does not consume a retry when the higher-budget guard rejects it", async () => {
+    const openai = fakeOpenAI([{ output_text: "invalid", usage }]);
+    const beforeCall = vi.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("guard"));
+    await expect(callModelJSON(openai, "gpt-test", "system", "evidence", {
+      max_output_tokens: 4000,
+      retry_max_output_tokens: 12000,
+      beforeCall,
+    })).rejects.toThrow("guard");
+    expect(openai.responses.create).toHaveBeenCalledTimes(1);
+    expect(beforeCall).toHaveBeenCalledTimes(2);
+  });
+
 });

@@ -22,6 +22,7 @@ import type { DiagnosisEngineItem, DischargeEnginePayload } from "@/lib/discharg
 import { createDxCoachData } from "@/lib/charge-mentor";
 import { getPlanDefinition, normalizePlanId } from "@/lib/billing-rules";
 import { getBoostPassesRequired } from "@/lib/boost-policy";
+import { buildSummaryCreditConfirmation, getSummaryCreditRequirement } from "@/lib/summary-credit-warning";
 import { trackSafeAnalyticsEvent } from "@/lib/safe-analytics-client";
 import { shouldTrackDemoCompleted, shouldTrackDemoStarted } from "@/lib/analytics-events";
 
@@ -257,6 +258,7 @@ function PageContent() {
   const [imagesRedactedConfirmed, setImagesRedactedConfirmed] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const pendingGenerateRequestRef = useRef<{ fingerprint: string; id: string } | null>(null);
+  const generateInFlightRef = useRef(false);
 
   const [blocks, setBlocks] = useState<NormalizedBlock[]>(createEmptyBlocks());
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -1136,10 +1138,23 @@ function PageContent() {
   }
 
   async function handleGenerate(useBoost = false) {
+    if (generateInFlightRef.current) return;
     if (uploadedImages.length > 0 && !imagesRedactedConfirmed) {
       setError("ก่อนสร้างสรุป กรุณาตรวจทานและปกปิดข้อมูลในรูป แล้วทำเครื่องหมายยืนยันด้านล่าง");
       return;
     }
+    if (!bypassWorkspaceApi) {
+      const confirmation = buildSummaryCreditConfirmation({
+        requiredCredits: getSummaryCreditRequirement({
+          orderSheetLength: orderSheet.length,
+          otherLength: other.length,
+          imageCount: uploadedImages.length,
+        }),
+        useBoost,
+      });
+      if (confirmation && !window.confirm(confirmation)) return;
+    }
+    generateInFlightRef.current = true;
     setLoading(true);
     setSummaryProgress("preparing");
     setError("");
@@ -1235,6 +1250,7 @@ function PageContent() {
         setError(message);
       }
     } finally {
+      generateInFlightRef.current = false;
       setLoading(false);
       setSummaryProgress("preparing");
       window.dispatchEvent(new Event("usage-updated"));

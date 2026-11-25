@@ -42,6 +42,8 @@ export type SummaryModelErrorCode =
   | "MODEL_EMPTY_OUTPUT"
   | "MODEL_INVALID_JSON"
   | "MODEL_REPAIR_INVALID_JSON"
+  | "MODEL_OUTPUT_INCOMPLETE"
+  | "PROVIDER_CONTEXT_LIMIT"
   | "PROVIDER_TIMEOUT"
   | "PROVIDER_REQUEST_FAILED";
 
@@ -128,6 +130,12 @@ function isTimeoutError(error: unknown): boolean {
   return text.includes("timeout") || text.includes("timed out") || text.includes("etimedout");
 }
 
+function isContextLimitError(error: unknown): boolean {
+  const value = error as { code?: unknown; message?: unknown } | null;
+  const text = `${String(value?.code || "")} ${String(value?.message || "")}`.toLowerCase();
+  return text.includes("context_length") || text.includes("maximum context") || text.includes("context window");
+}
+
 function isSchemaUnsupported(error: unknown): boolean {
   const value = error as { message?: unknown; status?: unknown } | null;
   const text = String(value?.message || "").toLowerCase();
@@ -146,11 +154,13 @@ function hasCompleteUsage(response: unknown): boolean {
 
 export type SummaryModelCallOptions = {
   max_output_tokens?: number;
+  /** Optional larger cap for the single regeneration attempt. */
+  retry_max_output_tokens?: number;
   beforeCall?: (params: {
     input: string;
     maxOutputTokens: number;
     purpose: "initial" | "json_repair";
-  }) => Promise<void>;
+  }) => Promise<void | number>;
   onCompletedCall?: (
     usage: TokenUsageSummary,
     purpose: "initial" | "json_repair",
@@ -175,11 +185,13 @@ export async function callModelJSON<T>(
   const safeSystem = deidentify(system);
   const safeUser = deidentify(user);
   const outputSchema = { type: "object", additionalProperties: true } as const;
-  const createParams: ResponseCreateParamsNonStreaming = {
+  let maxOutputTokens = options?.max_output_tokens ?? 4000;
+  const retryMaxOutputTokens = Math.max(maxOutputTokens, options?.retry_max_output_tokens ?? maxOutputTokens);
+  const createParams = (): ResponseCreateParamsNonStreaming => ({
     model,
     store: false,
     stream: false,
-    max_output_tokens: options?.max_output_tokens ?? 4000,
+    max_output_tokens: maxOutputTokens,
     input: [
       { role: "system", content: safeSystem },
       { role: "user", content: safeUser },
@@ -192,16 +204,17 @@ export async function callModelJSON<T>(
         schema: outputSchema,
       },
     },
-  };
-  const maxOutputTokens = options?.max_output_tokens ?? 4000;
+  });
   const initialInput = `${safeSystem}\n\n${safeUser}`;
-  await options?.beforeCall?.({ input: initialInput, maxOutputTokens, purpose: "initial" });
+  const initialBound = await options?.beforeCall?.({ input: initialInput, maxOutputTokens, purpose: "initial" });
+  if (typeof initialBound === "number") maxOutputTokens = Math.max(1, Math.floor(initialBound));
 
   let response: Awaited<ReturnType<OpenAI["responses"]["create"]>>;
   let phase: SummaryFailureDiagnostics["phase"] = "initial";
   try {
-    response = await openai.responses.create(createParams);
+    response = await openai.responses.create(createParams());
   } catch (error) {
+    if (isContextLimitError(error)) throw new SummaryModelError("PROVIDER_CONTEXT_LIMIT", providerErrorDiagnostics(model, error, "initial"));
     if (isTimeoutError(error)) {
       throw new SummaryModelError("PROVIDER_TIMEOUT", providerErrorDiagnostics(model, error, "initial"));
     }
@@ -211,14 +224,16 @@ export async function callModelJSON<T>(
 
     // Compatibility fallback consumes the sole retry attempt; do not regenerate after it.
     phase = "compatibility_fallback";
-    await options?.beforeCall?.({ input: initialInput, maxOutputTokens, purpose: "initial" });
+    const fallbackBound = await options?.beforeCall?.({ input: initialInput, maxOutputTokens, purpose: "initial" });
+    if (typeof fallbackBound === "number") maxOutputTokens = Math.max(1, Math.floor(fallbackBound));
     const fallbackParams = {
-      ...createParams,
+      ...createParams(),
       text: { format: { type: "json_object" as const } },
     } as ResponseCreateParamsNonStreaming;
     try {
       response = await openai.responses.create(fallbackParams);
     } catch (fallbackError) {
+      if (isContextLimitError(fallbackError)) throw new SummaryModelError("PROVIDER_CONTEXT_LIMIT", providerErrorDiagnostics(model, fallbackError, phase));
       if (isTimeoutError(fallbackError)) {
         throw new SummaryModelError("PROVIDER_TIMEOUT", providerErrorDiagnostics(model, fallbackError, phase));
       }
@@ -230,34 +245,44 @@ export async function callModelJSON<T>(
   addUsage(initialUsage);
   await options?.onCompletedCall?.(initialUsage, "initial", hasCompleteUsage(response));
   const text = "output_text" in response ? response.output_text || "" : "";
-  const parsed = extractJsonObject<T>(text);
-  if (parsed) return { data: parsed, usage: usageTotal };
-
   const reason = parseReason(text);
   const diagnostics = responseDiagnostics(model, response, text, phase, reason);
+  if (diagnostics.incompleteReason === "max_output_tokens") {
+    if (phase === "compatibility_fallback" || retryMaxOutputTokens <= maxOutputTokens) {
+      throw new SummaryModelError("MODEL_OUTPUT_INCOMPLETE", diagnostics);
+    }
+  }
+  // A provider response marked incomplete is never accepted, even if the
+  // truncated prefix happens to be syntactically valid JSON.
+  const parsed = diagnostics.incompleteReason === "max_output_tokens" ? null : extractJsonObject<T>(text);
+  if (parsed) return { data: parsed, usage: usageTotal };
+
   if (phase === "compatibility_fallback") {
     throw new SummaryModelError(reason === "empty" ? "MODEL_EMPTY_OUTPUT" : "MODEL_INVALID_JSON", diagnostics);
   }
 
   const regenerationInstruction = "Regenerate the complete response using all of the original instructions and source content. Return a JSON object only.";
   const regenerationUser = `${regenerationInstruction}\n\n${safeUser}`;
-  await options?.beforeCall?.({
+  let repairOutputTokens = retryMaxOutputTokens;
+  const repairBound = await options?.beforeCall?.({
     input: `${safeSystem}\n\n${regenerationUser}`,
-    maxOutputTokens,
+    maxOutputTokens: repairOutputTokens,
     purpose: "json_repair",
   });
+  if (typeof repairBound === "number") repairOutputTokens = Math.max(1, Math.floor(repairBound));
 
   let repair: Awaited<ReturnType<OpenAI["responses"]["create"]>>;
   try {
     repair = await openai.responses.create({
-      ...createParams,
-      max_output_tokens: maxOutputTokens,
+      ...createParams(),
+      max_output_tokens: repairOutputTokens,
       input: [
         { role: "system", content: safeSystem },
         { role: "user", content: regenerationUser },
       ],
     });
   } catch (error) {
+    if (isContextLimitError(error)) throw new SummaryModelError("PROVIDER_CONTEXT_LIMIT", providerErrorDiagnostics(model, error, "json_repair"));
     if (isTimeoutError(error)) {
       throw new SummaryModelError("PROVIDER_TIMEOUT", providerErrorDiagnostics(model, error, "json_repair"));
     }
@@ -268,11 +293,15 @@ export async function callModelJSON<T>(
   addUsage(repairUsage);
   await options?.onCompletedCall?.(repairUsage, "json_repair", hasCompleteUsage(repair));
   const repairText = "output_text" in repair ? repair.output_text || "" : "";
+  const repairDiagnostics = responseDiagnostics(model, repair, repairText, "json_repair", parseReason(repairText));
+  if (repairDiagnostics.incompleteReason === "max_output_tokens") {
+    throw new SummaryModelError("MODEL_OUTPUT_INCOMPLETE", repairDiagnostics);
+  }
   const repaired = extractJsonObject<T>(repairText);
   if (!repaired) {
     throw new SummaryModelError(
       "MODEL_REPAIR_INVALID_JSON",
-      responseDiagnostics(model, repair, repairText, "json_repair", parseReason(repairText)),
+      repairDiagnostics,
     );
   }
   return { data: repaired, usage: usageTotal };
