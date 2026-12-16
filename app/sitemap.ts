@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/icd10-review`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
     { url: `${SITE_URL}/pricing`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/knowledge`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/knowledge/dyspnea`, changeFrequency: "monthly", priority: 0.65 },
     ...getKnowledgeSitemapUrls(SITE_URL).map((url) => ({ url, lastModified: now, changeFrequency: "monthly" as const, priority: 0.65 })),
   ];
 }

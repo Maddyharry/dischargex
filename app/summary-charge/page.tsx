@@ -139,6 +139,11 @@ export default function SummaryChargePage() {
         <Link href="/knowledge/pneumonia" className="mt-3 inline-block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">
           Pneumonia ICD-10: ปอดอักเสบใช้รหัส J18.9 เมื่อไร?
         </Link>
+        <div>
+          <Link href="/knowledge/dyspnea" className="mt-3 inline-block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">
+            Dyspnea ICD-10: หายใจลำบากใช้รหัส R06.0 เมื่อไร?
+          </Link>
+        </div>
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-10">
