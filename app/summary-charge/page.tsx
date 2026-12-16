@@ -136,6 +136,11 @@ export default function SummaryChargePage() {
 
       <section aria-labelledby="summary-coding-reference" className="mx-auto max-w-5xl px-4 pb-8">
         <h2 id="summary-coding-reference" className="text-xl font-semibold text-white">ตัวอย่างทบทวนรหัสก่อนสรุปชาร์ต</h2>
+        <div>
+          <Link href="/examples/discharge-summary-thai" className="mt-3 inline-block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">
+            ตัวอย่างสรุปจำหน่ายภาษาไทย: เทียบบันทึกดิบกับสรุปชาร์ต
+          </Link>
+        </div>
         <Link href="/knowledge/pneumonia" className="mt-3 inline-block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">
           Pneumonia ICD-10: ปอดอักเสบใช้รหัส J18.9 เมื่อไร?
         </Link>

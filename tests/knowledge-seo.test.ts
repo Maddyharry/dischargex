@@ -46,14 +46,15 @@ describe("static knowledge SEO route data", () => {
       ["/terms-of-service", termsMetadata],
     ] as const;
 
-    expect(urls).toHaveLength(56);
-    expect(new Set(urls).size).toBe(56);
+    expect(urls).toHaveLength(57);
+    expect(new Set(urls).size).toBe(57);
     expect(knowledgeDetails.sort()).toEqual([...getPublicKnowledgeSlugs().map((slug) => "/knowledge/" + slug), "/knowledge/dyspnea"].sort());
     expect(basePaths.sort()).toEqual([
       "/",
       "/about",
       "/automator",
       "/downloads",
+      "/examples/discharge-summary-thai",
       "/guidelines",
       "/icd10-review",
       "/knowledge",
