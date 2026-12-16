@@ -30,6 +30,8 @@ describe("Thai discharge summary search example", () => {
     const html = rendered();
     const field = (key: string) => html.split('data-output-field="' + key + '"')[1]?.split("</div>")[0] ?? "";
     expect(field("principal_dx")).toContain(">J18.9</code>");
+    expect(field("principal_dx")).toContain(">Community-acquired pneumonia of unspecified organism</dd>");
+    expect(field("final_diag")).toContain("Community-acquired pneumonia of unspecified organism, Essential hypertension, Hypokalemia");
     expect(field("comorbidity")).toContain(">I10</code>");
     expect(field("complication")).toContain(">E87.6</code>");
     for (const key of ["other_diag","external_cause"]) {

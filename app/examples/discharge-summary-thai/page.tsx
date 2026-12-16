@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const empty = "ไม่มีรายการในเคสนี้";
 
 const coding = [
-  { key: "principal_dx", label: "Principal Diagnosis", thai: "การวินิจฉัยหลัก", text: "Community-acquired pneumonia, organism unspecified", code: "J18.9" },
+  { key: "principal_dx", label: "Principal Diagnosis", thai: "การวินิจฉัยหลัก", text: "Community-acquired pneumonia of unspecified organism", code: "J18.9" },
   { key: "comorbidity", label: "Comorbidity", thai: "โรคร่วม", text: "Essential hypertension", code: "I10" },
   { key: "complication", label: "Complication", thai: "ภาวะที่เกิดระหว่างนอนโรงพยาบาล", text: "Hypokalemia", code: "E87.6" },
   { key: "other_diag", label: "Other Diagnosis", thai: "การวินิจฉัยอื่น", text: empty, code: "" },
@@ -28,7 +28,7 @@ const coding = [
 const clinical = [
   { key: "admit_date", label: "Admit Date", thai: "วันรับไว้รักษา", text: "16/02/2569" },
   { key: "discharge_date", label: "Discharge Date", thai: "วันจำหน่าย", text: "19/02/2569" },
-  { key: "final_diag", label: "Final Diagnosis", thai: "สรุปการวินิจฉัยเมื่อจำหน่าย", text: "Community-acquired pneumonia, unspecified organism; Essential hypertension; Hypokalemia" },
+  { key: "final_diag", label: "Final Diagnosis", thai: "สรุปการวินิจฉัยเมื่อจำหน่าย", text: "Community-acquired pneumonia of unspecified organism, Essential hypertension, Hypokalemia" },
   { key: "investigations", label: "Investigations", thai: "การตรวจ", text: "CBC, chest X-ray พบฝ้าที่ปอดขวาส่วนล่าง, serum electrolytes พบ K ลดจาก 3.8 เป็น 3.1 mmol/L ระหว่างนอน รพ. และเป็น 3.7 mmol/L หลังให้โพแทสเซียม" },
   { key: "treatment", label: "Treatment", thai: "การรักษา", text: "ให้ ceftriaxone ทางหลอดเลือดดำ เปลี่ยนเป็นยารับประทานเมื่ออาการดีขึ้น ติดตามความดันและให้ยาประจำเดิม ให้โพแทสเซียมทดแทนและตรวจซ้ำ" },
   { key: "outcome", label: "Outcome", thai: "ผลการรักษา", text: "Improved · ไม่มีไข้ รับประทานได้ แพทย์อนุญาตให้กลับบ้าน" },
