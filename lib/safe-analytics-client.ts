@@ -12,6 +12,8 @@ import {
 } from "./analytics-events";
 import { isGoogleTagConsentReady, isSensitiveAnalyticsPath, sanitizeAnalyticsLocation } from "@/app/components/GoogleTag";
 
+import { campaignEventParameters, clearCampaignSession, getFirstTouchCampaign, getQueuedCampaign, rememberQueuedCampaign } from "./campaign-attribution";
+
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "";
 const ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID?.trim() || "";
 const ADS_BEGIN_CHECKOUT_LABEL = process.env.NEXT_PUBLIC_GOOGLE_ADS_BEGIN_CHECKOUT_LABEL?.trim() || "";
@@ -102,11 +104,13 @@ export function buildSafeGoogleEventParameters(
   key: string,
   pathname: string,
   origin: string,
+  campaign: ReturnType<typeof getQueuedCampaign> = null,
 ): Record<string, unknown> {
   const metadata = payload.metadata ? { ...payload.metadata } : {};
   const metadataRecord = metadata as Record<string, unknown>;
   const parameters: Record<string, unknown> = {
     ...metadataRecord,
+    ...campaignEventParameters(campaign),
     send_to: GA_ID,
     event_id: typeof metadataRecord.event_id === "string" ? metadataRecord.event_id : key,
     page_location: sanitizeAnalyticsLocation(pathname, origin),
@@ -125,6 +129,7 @@ export function buildSafeGoogleEventParameters(
 
 export function clearPendingSafeAnalyticsEvents(): boolean {
   if (typeof window === "undefined") return false;
+  clearCampaignSession();
   try {
     window.localStorage.removeItem(PENDING_KEY);
     return true;
@@ -132,6 +137,7 @@ export function clearPendingSafeAnalyticsEvents(): boolean {
 }
 
 function queueForPublicRoute(entry: PendingEvent) {
+  rememberQueuedCampaign(entry.key, readConsent());
   try {
     const current: unknown = readPending();
     window.localStorage.setItem(PENDING_KEY, JSON.stringify(appendPendingSafeAnalyticsEvent(current, entry)));
@@ -146,7 +152,7 @@ function sendInternal(payload: SafeAnalyticsPayload) {
   } catch { /* Analytics must never interfere with the user action. */ }
 }
 
-function sendGoogle(payload: SafeAnalyticsPayload, key: string): boolean {
+function sendGoogle(payload: SafeAnalyticsPayload, key: string, campaign: ReturnType<typeof getQueuedCampaign>): boolean {
   if (typeof window.gtag !== "function") return false;
   const metadataRecord = (payload.metadata ?? {}) as Record<string, unknown>;
   const safePageContext = {
@@ -156,7 +162,7 @@ function sendGoogle(payload: SafeAnalyticsPayload, key: string): boolean {
   const consent = readConsent();
   let sent = false;
   if (consent?.analytics && GA_ID) {
-    window.gtag("event", payload.event, buildSafeGoogleEventParameters(payload, key, window.location.pathname, window.location.origin));
+    window.gtag("event", payload.event, buildSafeGoogleEventParameters(payload, key, window.location.pathname, window.location.origin, campaign));
     sent = true;
   }
   if (payload.event === "begin_checkout" && consent?.marketing && ADS_ID && ADS_BEGIN_CHECKOUT_LABEL) {
@@ -214,7 +220,7 @@ export function trackSafeAnalyticsEvent(
       queueForPublicRoute({ key, payload });
       return false;
     }
-    if (!sendGoogle(payload, key)) return false;
+    if (!sendGoogle(payload, key, getFirstTouchCampaign(consent)?.campaign ?? null)) return false;
   }
   return true;
 }
@@ -227,7 +233,7 @@ export function flushPendingSafeAnalyticsEvents(): void {
   const remaining: PendingEvent[] = [];
   for (const entry of readPending()) {
     if (hasBeenSent(entry.key)) continue;
-    if (!sendGoogle(entry.payload, entry.key)) remaining.push(entry);
+    if (!sendGoogle(entry.payload, entry.key, getQueuedCampaign(entry.key, consent))) remaining.push(entry);
   }
   try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(remaining)); } catch { /* best effort */ }
 }

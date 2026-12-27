@@ -6,6 +6,8 @@ import { ANALYTICS_CONSENT_STORAGE_KEY, parseAnalyticsConsent } from "@/lib/anal
 import { flushPendingSafeAnalyticsEvents, trackSafeAnalyticsEvent } from "@/lib/safe-analytics-client";
 import { GOOGLE_TAG_CONSENT_READY_EVENT, buildSafePublicPageViewParameters, getPageViewDedupeDecision, isGoogleTagConsentReady, isPublicAnalyticsPageViewPath, isSensitiveAnalyticsPath } from "./GoogleTag";
 
+import { captureApprovedCampaign } from "@/lib/campaign-attribution";
+
 const PRICING_VISIT_KEY = "dx_pricing_viewed_v1";
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || "";
 
@@ -23,6 +25,7 @@ export function WebAnalyticsTracker() {
     try {
       const consent = parseAnalyticsConsent(JSON.parse(window.localStorage.getItem(ANALYTICS_CONSENT_STORAGE_KEY) || "null"));
       if (!consent?.analytics) return;
+      captureApprovedCampaign(window.location.search, consent);
       const dedupe = getPageViewDedupeDecision(
         pathname,
         consent.savedAt,
@@ -31,7 +34,7 @@ export function WebAnalyticsTracker() {
         window.location.hash,
       );
       if (!dedupe.shouldTrack) return;
-      const parameters = buildSafePublicPageViewParameters(pathname, window.location.origin, GA_ID);
+      const parameters = buildSafePublicPageViewParameters(pathname, window.location.origin, GA_ID, window.location.search);
       if (!parameters) return;
       window.gtag("event", "page_view", parameters);
       lastPageViewRef.current = dedupe.key;

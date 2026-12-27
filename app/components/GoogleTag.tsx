@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ANALYTICS_CONSENT_STORAGE_KEY, parseAnalyticsConsent } from "@/lib/analytics-consent";
 import { PUBLIC_KNOWLEDGE_ANALYTICS_SLUGS } from "@/lib/knowledge-public-slugs";
 
+import { approvedCampaignSearch, parseApprovedCampaign } from "@/lib/campaign-attribution";
+
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -59,17 +61,21 @@ export function isSensitiveAnalyticsPath(pathname: string): boolean {
 export function isPublicAnalyticsPageViewPath(pathname: string, search = "", hash = ""): boolean {
   const path = sanitizeAnalyticsPath(pathname);
   // Query and fragment are deliberately ignored for allowlisted detail paths;
-  // callers must build Google parameters from pathname only.
+  // only exact approved campaign tags may be included by the safe builder.
   void search;
   void hash;
   return PUBLIC_PAGE_VIEW_PATHS.has(path) || isPublicKnowledgeDetailPath(pathname);
 }
 
-export function buildSafePublicPageViewParameters(pathname: string, origin: string, measurementId: string) {
+export function buildSafePublicPageLocation(pathname: string, origin: string, search = "") {
+  return sanitizeAnalyticsLocation(pathname, origin) + (isPublicAnalyticsPageViewPath(pathname) ? approvedCampaignSearch(parseApprovedCampaign(search)) : "");
+}
+
+export function buildSafePublicPageViewParameters(pathname: string, origin: string, measurementId: string, search = "") {
   if (!isPublicAnalyticsPageViewPath(pathname)) return null;
   return {
     send_to: measurementId,
-    page_location: sanitizeAnalyticsLocation(pathname, origin),
+    page_location: buildSafePublicPageLocation(pathname, origin, search),
     page_referrer: "",
   };
 }
@@ -179,7 +185,7 @@ export function GoogleTag() {
         send_page_view: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
-        page_location: sanitizeAnalyticsLocation(pathname, window.location.origin),
+        page_location: buildSafePublicPageLocation(pathname, window.location.origin, window.location.search),
         page_referrer: "",
       });
     }

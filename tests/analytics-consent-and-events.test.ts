@@ -17,6 +17,8 @@ import { getDedupedWebAnalyticsRecordId } from "@/lib/analytics-server";
 import { buildSafeGoogleEventParameters, clearPendingSafeAnalyticsEvents, flushPendingSafeAnalyticsEvents, trackSafeAnalyticsEvent } from "@/lib/safe-analytics-client";
 import { buildSafePublicPageViewParameters, getPageViewDedupeDecision, isGoogleTagConsentReady, markGoogleTagConsentReady } from "@/app/components/GoogleTag";
 
+import { captureApprovedCampaign } from "@/lib/campaign-attribution";
+
 function createStorageStub(values: Map<string, string>): Storage {
   return {
     get length() {
@@ -290,6 +292,40 @@ describe("analytics dispatch resilience", () => {
     expect(sentKeys[0]).toMatch(/^pricing_viewed:[a-f0-9]{32}$/);
     expect(JSON.parse(values.get("dx_safe_analytics_pending_v1") || "[]")).toEqual([]);
     vi.unstubAllGlobals();
+  });
+
+  it("attributes only events created after the consented campaign, including first case on a private route", () => {
+    const consent = JSON.parse(acceptedConsent);
+    const localValues = new Map<string, string>([[ANALYTICS_CONSENT_STORAGE_KEY, acceptedConsent]]);
+    const sessionValues = new Map<string, string>();
+    const calls: unknown[][] = [];
+    vi.stubGlobal("navigator", { sendBeacon: vi.fn(() => true) });
+    vi.stubGlobal("window", {
+      localStorage: createStorageStub(localValues),
+      sessionStorage: createStorageStub(sessionValues),
+      location: { pathname: "/signup", origin: "https://dischargex.example" },
+      dispatchEvent: vi.fn(),
+      gtag: (...args: unknown[]) => calls.push(args),
+    });
+    try {
+      expect(trackSafeAnalyticsEvent("sign_up")).toBe(true);
+      captureApprovedCampaign("?utm_source=facebook&utm_medium=social&utm_campaign=knowledge_pilot&utm_content=pneumonia_01", consent);
+      expect(trackSafeAnalyticsEvent("first_case_completed", { event_id: "abcdef1234567890abcdef1234567890" })).toBe(true);
+      expect(calls).toHaveLength(0);
+      expect(JSON.stringify([...localValues])).not.toContain("pneumonia_01");
+      Object.defineProperty(window, "location", {
+        configurable: true, value: { pathname: "/pricing", origin: "https://dischargex.example" },
+      });
+      markGoogleTagConsentReady("/pricing", consent);
+      flushPendingSafeAnalyticsEvents();
+      expect(calls).toHaveLength(2);
+      expect(calls[0][1]).toBe("sign_up");
+      expect(calls[0][2]).not.toHaveProperty("dx_campaign_content");
+      expect(calls[1][1]).toBe("first_case_completed");
+      expect(calls[1][2]).toMatchObject({ dx_campaign_content: "pneumonia_01", page_location: "https://dischargex.example/pricing" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps the pricing event key stable for tag retries in one session and changes it in a new session", () => {
