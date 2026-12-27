@@ -124,14 +124,16 @@ export default function SummaryChargePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-4 py-10">
-        <h2 className="text-xl font-semibold text-white md:text-2xl">เช็กลิสต์สรุปชาร์จ</h2>
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-slate-200">
-          <li>Principal diagnosis ที่สอดคล้องกับข้อมูลใน chart</li>
-          <li>Comorbidity/Complication ที่มีหลักฐานสนับสนุน</li>
-          <li>Investigation และ treatment สำคัญที่เกี่ยวข้องกับการดูแลจริง</li>
-          <li>ทบทวนรหัส ICD-10/หัตถการก่อนใช้งานจริง</li>
-        </ul>
+      <section id="discharge-checklist" aria-labelledby="discharge-checklist-heading" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-10">
+        <h2 id="discharge-checklist-heading" className="text-xl font-semibold text-white md:text-2xl">เช็กก่อนปิดชาร์จ: 5 จุดที่ไม่ควรพลาด</h2>
+        <ol className="mt-4 list-decimal space-y-2 pl-5 text-slate-200">
+          <li>โรคหลักตรงกับข้อสรุปการวินิจฉัยสุดท้ายและหลักฐานในเวชระเบียน</li>
+          <li>โรคร่วมมีผลต่อการดูแลและมีเอกสารรองรับ</li>
+          <li>ภาวะแทรกซ้อนมีหลักฐานว่าเกิดขึ้นจริงและแยกเวลาเกิดจากโรคร่วม</li>
+          <li>หัตถการ การตรวจ และการรักษาเกิดขึ้นจริง มีรายละเอียดรองรับรหัส</li>
+          <li>ผลการรักษา ยากลับบ้าน และแผนติดตามถูกต้องครบถ้วน</li>
+        </ol>
+        <p className="mt-3 text-sm text-slate-300">ทบทวนรหัสกับคู่มือที่หน่วยงานใช้ก่อนยืนยัน ไม่เติมโรคหรือหัตถการจากการคาดเดา</p>
       </section>
 
       <section aria-labelledby="summary-coding-reference" className="mx-auto max-w-5xl px-4 pb-8">
@@ -145,6 +147,9 @@ export default function SummaryChargePage() {
           Pneumonia ICD-10: ปอดอักเสบใช้รหัส J18.9 เมื่อไร?
         </Link>
         <div>
+          <Link href="/knowledge/pneumonia#aspiration-pneumonia-j690" className="mt-3 block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">สำลักอาหาร ใช้ J69.0 เมื่อไร?</Link>
+          <Link href="/icd10-review#principal-comorbidity" className="mt-3 block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">แยกโรคหลักและโรคร่วมอย่างไร?</Link>
+          <Link href="/icd10-review#abnormal-lab" className="mt-3 block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">ผลแล็บผิดปกติ ลงเป็นโรคได้เลยไหม?</Link>
           <Link href="/knowledge/dyspnea" className="mt-3 inline-block text-cyan-300 underline underline-offset-4 hover:text-cyan-200">
             Dyspnea ICD-10: หายใจลำบากใช้รหัส R06.0 เมื่อไร?
           </Link>

@@ -134,6 +134,29 @@ export default function Icd10ReviewPage() {
         </ul>
       </section>
 
+      <section id="principal-comorbidity" aria-labelledby="principal-comorbidity-heading" className="mx-auto max-w-5xl scroll-mt-24 px-4 pb-8">
+        <div className="rounded-2xl border border-cyan-900/70 bg-slate-900/70 p-5 sm:p-6">
+          <p className="text-xs font-medium tracking-wider text-cyan-300">CODING NOTE</p>
+          <h2 id="principal-comorbidity-heading" className="mt-2 text-xl font-semibold text-white">โรคหลักกับโรคร่วม แยกอย่างไร?</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-200">
+            <li><strong>Principal diagnosis:</strong> ภาวะที่หลังทบทวนข้อมูลแล้วเป็นเหตุหลักของการรับไว้รักษาครั้งนั้น ไม่ใช่ดูจากลำดับชื่อโรคที่เขียนไว้ หากมีหลายภาวะให้พิจารณาตามเกณฑ์การเลือกโรคหลักที่หน่วยงานใช้</li>
+            <li><strong>Comorbidity:</strong> โรคหรือภาวะที่มีอยู่ร่วมขณะรับไว้รักษา และมีผลต่อการประเมิน การติดตาม การรักษา หรือการดูแลครั้งนี้ตามหลักฐาน</li>
+            <li><strong>Complication:</strong> ภาวะที่เกิดขึ้นระหว่างรักษาและมีผลต่อการดูแล ต้องแยกจากโรคที่มีอยู่ก่อนและไม่สรุปว่าการรักษาเป็นสาเหตุหากไม่มีหลักฐาน</li>
+          </ul>
+          <p className="mt-4 rounded-xl bg-slate-950/40 p-4 text-sm leading-6 text-slate-300"><strong>ตัวอย่าง:</strong> รับไว้รักษา pneumonia ไม่ระบุเชื้อ (J18.9) มีเบาหวานและความดันที่ประเมินและดูแลจริงในครั้งนี้ ให้พิจารณา pneumonia เป็นโรคหลัก และเบาหวาน/ความดันเป็นโรคร่วมถ้าตรงกับข้อสรุปสุดท้ายของแพทย์ ไม่เพิ่มรหัสจากประวัติเก่าอัตโนมัติ</p>
+          <p className="mt-3 text-sm"><Link className="text-cyan-300 underline underline-offset-4" href="/examples/discharge-summary-thai#summary-example">ดูตัวอย่างสรุปชาร์จกับช่องวินิจฉัย</Link></p>
+        </div>
+      </section>
+      <section id="abnormal-lab" aria-labelledby="abnormal-lab-heading" className="mx-auto max-w-5xl scroll-mt-24 px-4 pb-8">
+        <div className="rounded-2xl border border-cyan-900/70 bg-slate-900/70 p-5 sm:p-6">
+          <p className="text-xs font-medium tracking-wider text-cyan-300">CODING NOTE</p>
+          <h2 id="abnormal-lab-heading" className="mt-2 text-xl font-semibold text-white">ผลแล็บผิดปกติ ลงเป็นโรคได้เลยไหม?</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-200"><strong>ไม่ควรลงชื่อโรคจากตัวเลขเพียงค่าเดียว</strong> ต้องทบทวนอาการ ประวัติ ผลตรวจอื่น และการวินิจฉัยของแพทย์ที่มีหลักฐานรองรับ ถ้ายังไม่ชัดเจน ให้บันทึกข้อค้นพบและขอทบทวนการวินิจฉัยก่อนเลือกใช้รหัสที่เหมาะสม</p>
+          <p className="mt-4 rounded-xl bg-slate-950/40 p-4 text-sm leading-6 text-slate-300"><strong>ตัวอย่าง:</strong> ผล K 3.1 mmol/L เป็นข้อมูลสนับสนุน ไม่ได้หมายความว่าให้เติม E87.6 ทุกเคสโดยอัตโนมัติ หากแพทย์บันทึก hypokalemia มีการประเมินและรักษาตามหลักฐาน จึงพิจารณารหัสตามการวินิจฉัยและบทบาทของภาวะนั้น ถ้าไม่มีข้อสรุปให้สอบถามผู้ดูแล</p>
+          <p className="mt-3 text-sm"><Link href="/examples/discharge-summary-thai#summary-example" className="text-cyan-300 underline underline-offset-4">ดูเคสตัวอย่างที่มี hypokalemia และการติดตามผล</Link></p>
+          <p className="mt-3 text-sm leading-6 text-slate-300">อ้างอิง: <a className="text-cyan-300 underline underline-offset-4" href="https://mid.nmd.go.th/wp-content/uploads/2022/02/Guideline-2017.pdf">Standard Coding Guidelines 2017</a> และ <a className="text-cyan-300 underline underline-offset-4" href="https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf">WHO ICD-10 Volume 2 (2019)</a> โปรดตรวจสอบคู่มือฉบับที่หน่วยงานกำหนด</p>
+        </div>
+      </section>
       <section className="mx-auto max-w-5xl px-4 pb-10">
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
           <h2 className="text-xl font-semibold text-white md:text-2xl">คำถามที่พบบ่อย</h2>

@@ -68,6 +68,41 @@ function PneumoniaQuickAnswer() {
   );
 }
 
+function AspirationQuickAnswer() {
+  return (
+    <section id="aspiration-pneumonia-j690" aria-labelledby="aspiration-heading" className="scroll-mt-24 rounded-2xl border border-cyan-900/70 bg-slate-900/70 p-5 sm:p-6">
+      <p className="text-xs font-medium uppercase tracking-wider text-cyan-300">Coding Note • J69.0</p>
+      <h2 id="aspiration-heading" className="mt-2 text-xl font-semibold text-slate-100">สำลักอาหาร ต้องลงรหัส J69.0 ทุกครั้งหรือไม่?</h2>
+      <p className="mt-3 text-sm leading-6 text-slate-200">
+        <strong>ไม่ใช่ทุกครั้ง</strong> — J69.0 (Pneumonitis due to food and vomit) ครอบคลุม aspiration pneumonia ที่ไม่ได้ระบุสิ่งที่สำลัก และภาวะปอดอักเสบจากอาหาร นม อาเจียน หรือสารคัดหลั่งจากกระเพาะอาหาร เมื่อแพทย์สรุปการวินิจฉัยโดยมีหลักฐานสนับสนุน
+      </p>
+      <h3 className="mt-5 font-semibold text-cyan-200">หลักฐานทางคลินิกที่ควรทบทวน</h3>
+      <ul className="mt-2 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300">
+        <li>อาการเข้ากับการติดเชื้อในระบบหายใจ เช่น ไอ หอบ ไข้ หรือมีภาวะพร่องออกซิเจน</li>
+        <li>ประวัติสำลักหรือปัจจัยเสี่ยง เช่น กลืนลำบาก โรคทางระบบประสาท ระดับความรู้สึกตัวลดลง ร่วมกับการประเมินทางคลินิก</li>
+        <li>ภาพรังสีสอดคล้องกับปอดอักเสบ โดยเฉพาะบริเวณ dependent lung segments; CXR อาจไม่พบรอยโรคได้ และอาจพิจารณา CT ตามข้อบ่งชี้</li>
+        <li>ไม่ต้องมีผู้เห็นเหตุการณ์สำลักเสมอไป (silent aspiration) และไม่จำเป็นต้องเพาะเชื้อได้ แต่ปัจจัยเสี่ยงเพียงอย่างเดียวไม่ยืนยันโรค</li>
+      </ul>
+      <p className="mt-4 rounded-xl border border-slate-700 bg-slate-950/40 p-4 text-sm leading-6 text-slate-200">
+        <strong>Aspiration pneumonia กับ aspiration pneumonitis ต่างกัน:</strong> แบบแรกเป็นการติดเชื้อ ส่วนแบบหลังอาจเกิดจากการบาดเจ็บทางเคมีหลังสำลักกรดในกระเพาะ ทั้งสองอาจเข้า J69.0 ตามสารที่สำลักและการวินิจฉัย แต่ไม่ควรใช้รหัสนี้เป็นข้อสรุปว่ามีการติดเชื้อหรือจำเป็นต้องให้ยาปฏิชีวนะทุกราย
+      </p>
+      <h3 className="mt-5 font-semibold text-cyan-200">ตัวอย่างการทบทวนสรุปชาร์จ (เคสสมมติ)</h3>
+      <div className="mt-2 space-y-3 text-sm leading-6 text-slate-300">
+        <p><strong className="text-slate-100">ใช้ J69.0:</strong> ผู้ป่วย stroke กลืนลำบาก มีไข้ หอบ และ infiltrate ที่ปอดส่วน dependent แพทย์สรุป aspiration pneumonia หลังประเมินหลักฐาน แม้ไม่มีผู้เห็นขณะสำลัก</p>
+        <p><strong className="text-slate-100">ยังไม่ใช้ J69.0:</strong> ผู้ป่วยสำลักอาหาร ไอชั่วครู่ แต่ยังไม่พบหรือยังไม่ได้วินิจฉัยภาวะปอดอักเสบ ให้บันทึกภาวะที่ยืนยันได้และทบทวนโรคอื่นตามหลักฐาน</p>
+        <p><strong className="text-slate-100">รหัสหลักหรือรหัสรอง:</strong> ถ้า aspiration pneumonia เป็นโรคที่รับไว้รักษาตามข้อสรุปสุดท้าย อาจเป็นการวินิจฉัยหลัก; หากเกิดแทรกภายหลังการรับไว้ ให้พิจารณาเป็นโรคแทรกตามหลักเกณฑ์หน่วยงาน ไม่ซ้ำ J18.9 สำหรับปอดอักเสบเดียวกัน</p>
+      </div>
+      <p className="mt-4 text-sm leading-6 text-slate-300">กรณีสำลักน้ำมันอาจเป็น J69.1 และสารอื่น เช่น เลือด อาจเป็น J69.8 ส่วนทารกแรกเกิดหรือภาวะเกี่ยวกับการดมยาสลบมีข้อยกเว้นเฉพาะ ควรทบทวน ICD-10/ICD-10-TM ที่หน่วยงานใช้</p>
+      <ul className="mt-4 space-y-2 text-sm text-cyan-300">
+        <li><a className="underline underline-offset-4" href="https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=J69.0">WHO ICD-10 (2019): J69.0 และข้อยกเว้น</a></li>
+        <li><a className="underline underline-offset-4" href="https://thorax.bmj.com/content/78/Suppl_1/s3">British Thoracic Society Clinical Statement on Aspiration Pneumonia (2023)</a></li>
+        <li><a className="underline underline-offset-4" href="https://www.ccit.go.th/document_upload/GuideLine2011.pdf#page=175">ICD-10-TM Standard Coding Guidelines 2011: Pneumonia (หน้า 167)</a></li>
+        <li><a className="underline underline-offset-4" href="https://mid.nmd.go.th/wp-content/uploads/2022/02/Guideline-2017.pdf">Standard Coding Guidelines 2017: ตัวอย่าง 8-1 (หน้า 29)</a></li>
+      </ul>
+      <p className="mt-3 text-xs text-slate-400">ทบทวน 27 ธันวาคม 2569 • เนื้อหาเพื่อการทบทวนเวชระเบียน ไม่ใช่เกณฑ์วินิจฉัยแทนแพทย์หรือการรับประกันผลการเบิกจ่าย</p>
+    </section>
+  );
+}
 export default async function KnowledgeTopicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const topic = getPublicKnowledgeTopic(slug);
@@ -102,7 +137,7 @@ export default async function KnowledgeTopicPage({ params }: { params: Promise<{
           {topic.aliases.length > 0 && <p className="mt-3 text-sm text-slate-400">คำค้นที่เกี่ยวข้อง: {topic.aliases.join(" · ")}</p>}
         </header>
 
-        {isPneumonia && <PneumoniaQuickAnswer />}
+        {isPneumonia && <><PneumoniaQuickAnswer /><AspirationQuickAnswer /></>}
 
         <ListSection title="คำวินิจฉัยและรหัสที่เกี่ยวข้อง" items={[...topic.diagnosisToWrite, ...topic.icd10.map((code) => `ICD-10: ${code}`)]} />
         <ListSection title="ประเด็นจากแคตตาล็อกที่ควรทบทวน" items={topic.thinkWhen} />
