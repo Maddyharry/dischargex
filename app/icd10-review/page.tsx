@@ -92,6 +92,17 @@ function Icd10ReviewJsonLd() {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;
 }
 
+const LAB_CODING_EXAMPLES = [
+  { label: "Potassium (K)", code: "E87.6 / E87.5", title: "Hypokalaemia / Hyperkalaemia", evidence: "คู่มือไทย 2017 ใช้ K < 3.5 หรือ > 5.5 mmol/L ตามลำดับ เป็นข้อมูลสนับสนุนการวินิจฉัย ตรวจผลซ้ำเมื่อสงสัยตัวอย่าง hemolysis และทบทวนยา/ไต/การสูญเสียเกลือแร่", caution: "หากแพทย์ระบุโรคต้นเหตุ คู่มือไทยอาจให้รหัสโรคต้นเหตุแทนการให้ E87.5/E87.6 ซ้ำ มีข้อยกเว้น เช่น hypokalaemia จากยาขับปัสสาวะ และข้อกำหนดเฉพาะกรณีท้องเดิน" },
+  { label: "Sodium (Na)", code: "E87.1 / E87.0", title: "Hyponatraemia / Hypernatraemia", evidence: "คู่มือไทย 2017 ใช้ Na < 135 หรือ > 145 mmol/L ตามลำดับ ทบทวน glucose, osmolality, volume status และผลตรวจที่เกี่ยวข้องเมื่อจำเป็น", caution: "ไม่ลงรหัสซ้ำโดยอัตโนมัติเมื่อพบโรคต้นเหตุ เช่น SIADH (E22.2); กรณียาขับปัสสาวะหรือข้อยกเว้นอื่นให้ตรวจรายละเอียดในคู่มือ" },
+  { label: "Magnesium (Mg)", code: "E83.4", title: "Hypomagnesaemia / Hypermagnesaemia", evidence: "เทียบช่วงอ้างอิงของห้องปฏิบัติการ ตัวอย่างผู้ใหญ่ Mg ต่ำกว่า 0.7 mmol/L (ประมาณ 1.7 mg/dL) สนับสนุนภาวะต่ำ; ทบทวนสาเหตุ ไต ยา และ K/Ca ร่วม", caution: "รหัส WHO เดียวครอบคลุมทั้งต่ำและสูง ให้ระบุทิศทางและการวินิจฉัยชัดเจน; การได้รับ Mg ทดแทนอย่างเดียวไม่ใช่หลักฐานยืนยัน" },
+  { label: "Calcium (Ca)", code: "E83.5", title: "Hypocalcaemia / Hypercalcaemia", evidence: "คู่มือไทย 2017 ยกเกณฑ์ corrected Ca < 8 หรือ > 11 mg/dL ตามลำดับ; ทบทวน albumin และพิจารณา ionized Ca หากผลไม่สอดคล้องกับบริบท", caution: "Ca รวมต่ำจาก albumin ต่ำไม่ยืนยัน true hypocalcaemia; เมื่อระบุสาเหตุให้ตรวจรหัสโรคต้นเหตุและข้อยกเว้นตามคู่มือ เช่น hypercalcaemia of malignancy" },
+  { label: "Phosphate (P)", code: "E83.3", title: "Hypophosphataemia / Hyperphosphataemia", evidence: "ช่วงอ้างอิงผู้ใหญ่ที่ใช้บ่อย 0.8–1.5 mmol/L (ประมาณ 2.5–4.6 mg/dL) อาจต่างตามห้องแล็บและวัย; ประเมินไต การให้อาหาร และภาวะทางเมตาบอลิก", caution: "ใช้รหัสเมื่อวินิจฉัยความผิดปกติของ phosphate จริง ไม่สรุป refeeding syndrome จาก P ต่ำอย่างเดียว และตรวจหลักเกณฑ์กรณีมีโรคต้นเหตุ" },
+  { label: "Vitamin D", code: "E55.9", title: "Vitamin D deficiency", evidence: "คู่มือไทย 2017 ระบุ 25-OH vitamin D < 20 ng/mL ร่วมกับการประเมินบริบททางคลินิก เช่น Ca และ PTH; เกณฑ์ประเมินในแนวทางอื่นอาจแตกต่าง", caution: "อย่าลงรหัสเพราะได้รับวิตามินเสริมอย่างเดียว ถ้ามี rickets หรือ osteomalacia ให้พิจารณารหัสเฉพาะตามวัยและโรคที่แพทย์วินิจฉัย" },
+  { label: "Vitamin B12 / Folate", code: "E53.8 / D51.- / D52.-", title: "Vitamin deficiency หรือ deficiency anaemia", evidence: "B12 ต่ำกว่าประมาณ 200–250 pg/mL มักผิดปกติ (ขึ้นกับวิธีตรวจ) หากผลก้ำกึ่งให้ประเมิน MMA ตามข้อบ่งชี้และบริบท; folate เทียบช่วงอ้างอิง", caution: "E53.8 เมื่อวินิจฉัยการขาด B12/folate โดยไม่มีภาวะซีดจากการขาดดังกล่าว หากแพทย์ยืนยัน B12 deficiency anaemia หรือ folate deficiency anaemia ให้เลือก D51.- หรือ D52.- ตามสาเหตุ" },
+  { label: "Albumin (Alb)", code: "R77.0", title: "Abnormality of albumin / Hypoalbuminaemia", evidence: "เมื่อแพทย์ยืนยัน hypoalbuminaemia แต่ไม่ระบุสาเหตุ คู่มือไทย 2017 ให้ R77.0; ประเมินการอักเสบ โรคตับ การสูญเสียโปรตีนทางไต และโภชนาการตามบริบท", caution: "ไม่ใช้ E88.0 กับ hypoalbuminaemia ทั่วไปตามคู่มือไทย 2017; ถ้าระบุสาเหตุให้รหัสสาเหตุนั้นตามหลักเกณฑ์ และไม่วินิจฉัยทุพโภชนาการจาก albumin ต่ำเพียงอย่างเดียว" },
+  { label: "AST / ALT / LDH", code: "R74.0", title: "Elevated transaminase / LDH", evidence: "เมื่อแพทย์บันทึกว่าผลเอนไซม์สูง มีความหมายทางคลินิกและยังสรุปโรคต้นเหตุไม่ได้ ใช้ช่วงอ้างอิงของแล็บและติดตามแนวโน้ม; ALP หรือเอนไซม์อื่นอาจอยู่ R74.8", caution: "AST หรือ ALT สูง ไม่เท่ากับ hepatitis, liver failure หรือ drug-induced liver injury; หากมีข้อสรุปโรคต้นเหตุให้ใช้รหัสที่ตรงกับโรคนั้นตามหลักเกณฑ์" },
+] as const;
 export default function Icd10ReviewPage() {
   return (
     <main className="min-h-screen bg-[#081120] text-slate-100">
@@ -152,7 +163,30 @@ export default function Icd10ReviewPage() {
           <p className="text-xs font-medium tracking-wider text-cyan-300">CODING NOTE</p>
           <h2 id="abnormal-lab-heading" className="mt-2 text-xl font-semibold text-white">ผลแล็บผิดปกติ ลงเป็นโรคได้เลยไหม?</h2>
           <p className="mt-3 text-sm leading-6 text-slate-200"><strong>ไม่ควรลงชื่อโรคจากตัวเลขเพียงค่าเดียว</strong> ต้องทบทวนอาการ ประวัติ ผลตรวจอื่น และการวินิจฉัยของแพทย์ที่มีหลักฐานรองรับ ถ้ายังไม่ชัดเจน ให้บันทึกข้อค้นพบและขอทบทวนการวินิจฉัยก่อนเลือกใช้รหัสที่เหมาะสม</p>
-          <p className="mt-4 rounded-xl bg-slate-950/40 p-4 text-sm leading-6 text-slate-300"><strong>ตัวอย่าง:</strong> ผล K 3.1 mmol/L เป็นข้อมูลสนับสนุน ไม่ได้หมายความว่าให้เติม E87.6 ทุกเคสโดยอัตโนมัติ หากแพทย์บันทึก hypokalemia มีการประเมินและรักษาตามหลักฐาน จึงพิจารณารหัสตามการวินิจฉัยและบทบาทของภาวะนั้น ถ้าไม่มีข้อสรุปให้สอบถามผู้ดูแล</p>
+          <p className="mt-4 rounded-xl bg-slate-950/40 p-4 text-sm leading-6 text-slate-300"><strong>ตัวอย่าง:</strong> ผล K 3.1 mmol/L เป็นข้อมูลสนับสนุน ไม่ได้หมายความว่าให้เติม E87.6 ทุกเคสโดยอัตโนมัติ หากแพทย์สรุป hypokalemia โดยไม่พบสาเหตุ มีหลักฐานและกระทบการดูแล จึงพิจารณา E87.6; หากทราบสาเหตุให้ตรวจข้อกำหนดการเลือกรหัสโรคต้นเหตุและข้อยกเว้น ถ้าไม่มีข้อสรุปให้สอบถามผู้ดูแล</p>
+          <p className="mt-4 text-sm leading-6 text-amber-100">สำคัญ: ค่าด้านล่างเป็นแนวทางประเมินผู้ใหญ่หรือเกณฑ์ในคู่มือไทย 2017 ที่อ้างอิง ไม่ใช่ค่าตัดเพื่อรับเบิกอัตโนมัติ หากมีโรคต้นเหตุ ข้อกำหนดการให้รหัสอาจต่างกัน ต้องตรวจคู่มือที่โรงพยาบาลใช้ล่าสุด รวมถึง neonatal/pregnancy-specific codes เมื่อเกี่ยวข้อง</p>
+          <h3 className="mt-6 text-lg font-semibold text-cyan-200">ตัวอย่างรหัส ICD-10 ที่พบบ่อยในงาน IPD</h3>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {LAB_CODING_EXAMPLES.map((row) => (
+              <article key={row.label} className="rounded-xl border border-slate-700 bg-slate-950/40 p-4">
+                <p className="text-xs font-semibold text-slate-400">{row.label}</p>
+                <h4 className="mt-1 font-semibold text-slate-100">{row.title}</h4>
+                <p className="mt-1 font-mono text-sm font-bold text-cyan-300">{row.code}</p>
+                <p className="mt-3 text-sm leading-6 text-slate-200"><strong>เมื่อไรควรพิจารณา:</strong> {row.evidence}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-300"><strong className="text-amber-200">ระวัง:</strong> {row.caution}</p>
+              </article>
+            ))}
+          </div>
+          <p className="mt-4 rounded-xl border border-cyan-900/60 p-3 text-sm leading-6 text-slate-300"><strong>Checklist:</strong> ยืนยันผลตรวจ → ระบุการวินิจฉัยพร้อมสาเหตุหากทราบ → ตรวจผลกระทบต่อการดูแลจริง → ทบทวนข้อยกเว้นและรหัสที่เหมาะสม ไม่จำเป็นต้องให้รหัสข้อค้นพบทุกค่า และไม่ควรนำรหัสย่อย ICD-10-CM ของสหรัฐฯ มาแทน ICD-10-TM โดยอัตโนมัติ</p>
+          <ul className="mt-4 space-y-2 text-sm text-cyan-300">
+            <li><a className="underline" href="https://mid.nmd.go.th/wp-content/uploads/2022/02/Guideline-2017.pdf#page=130">Standard Coding Guidelines 2017: หน้า 110, 120–124 (เกณฑ์ไทยและข้อยกเว้น)</a></li>
+            <li><a className="underline" href="https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=E87">WHO ICD-10: E87</a> · <a className="underline" href="https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=E83">E83</a> · <a className="underline" href="https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=E53">E53/E55</a> · <a className="underline" href="https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=R79">R74/R77</a></li>
+            <li><a className="underline" href="https://w2.med.cmu.ac.th/medrec/wp-content/uploads/2020/03/icd10-V3.pdf#page=343">WHO ICD-10 Alphabetical Index: Mg และ phosphate</a></li>
+            <li><a className="underline" href="https://sps.nhs.uk/articles/treating-acute-hypomagnesaemia-in-adults/">NHS SPS: Hypomagnesaemia in adults</a></li>
+            <li><a className="underline" href="https://doclibrary-rcht.cornwall.nhs.uk/DocumentsLibrary/RoyalCornwallHospitalsTrust/Clinical/Pharmacy/ManagementOfHypophosphataemiaClinicalGuideline.pdf">Royal Cornwall Hospitals: Adult phosphate guideline</a></li>
+            <li><a className="underline" href="https://ods.od.nih.gov/factsheets/vitaminb12-healthprofessional/">NIH ODS: Vitamin B12 status assessment</a></li>
+          </ul>
+          <p className="mt-3 text-xs text-slate-400">ทบทวน 27 ธันวาคม 2569 • เพื่อการทบทวน coding ไม่ใช่แนวทางการรักษาเฉพาะรายหรือการรับประกันการเบิกจ่าย</p>
           <p className="mt-3 text-sm"><Link href="/examples/discharge-summary-thai#summary-example" className="text-cyan-300 underline underline-offset-4">ดูเคสตัวอย่างที่มี hypokalemia และการติดตามผล</Link></p>
           <p className="mt-3 text-sm leading-6 text-slate-300">อ้างอิง: <a className="text-cyan-300 underline underline-offset-4" href="https://mid.nmd.go.th/wp-content/uploads/2022/02/Guideline-2017.pdf">Standard Coding Guidelines 2017</a> และ <a className="text-cyan-300 underline underline-offset-4" href="https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf">WHO ICD-10 Volume 2 (2019)</a> โปรดตรวจสอบคู่มือฉบับที่หน่วยงานกำหนด</p>
         </div>
