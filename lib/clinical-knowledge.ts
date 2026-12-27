@@ -72,6 +72,10 @@ export const KNOWLEDGE_REFERENCES: KnowledgeReference[] = [
     year: "2025",
     url: "https://www.nhso.go.th/",
   },
+  { id: "R9", title: "WHO ICD-10 2019 Volume 2: Instruction manual, morbidity coding", year: "2019", url: "https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf" },
+  { id: "R10", title: "สำนักงานหลักประกันสุขภาพแห่งชาติ: คู่มือการตรวจสอบเอกสารหลักฐานการเรียกเก็บค่าใช้จ่าย", url: "https://audit.nhso.go.th/auditonline/index-download" },
+  { id: "R11", title: "WHO ICD-10 2019: J18 Pneumonia, organism unspecified", year: "2019", url: "https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=J18" },
+  { id: "R12", title: "WHO ICD-10 2019: J96 Respiratory failure, not elsewhere classified", year: "2019", url: "https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=J96" },
 ];
 
 export const DISEASE_SUMMARIES: DiseaseSummary[] = [
@@ -81,12 +85,12 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
     aliases: ["sepsis", "septic shock", "ไข้ติดเชื้อ", "septicemia"],
     diagnosisToWrite: ["Sepsis, unspecified organism (A41.9)", "Severe sepsis (R65.1)", "Septic shock (R57.2)"],
     thinkWhen: [
-      "มีเกณฑ์ SIRS อย่างน้อย 2 ใน 4 ข้อ ร่วมกับมี source หรือสงสัย infection ชัด",
+      "เอกสาร CODING AUDIT 2562 ใช้ SIRS ร่วมกับบริบท infection; เป็นเกณฑ์อ้างอิงย้อนหลัง ไม่ใช่นิยามทางคลินิกปัจจุบันเพียงอย่างเดียว (การวินิจฉัย sepsis ปัจจุบันให้พิจารณา organ dysfunction จาก infection)",
       "SIRS criteria: (1) BT > 38C หรือ < 36C, (2) PR > 90/min, (3) RR > 24/min หรือ PaCO2 < 32 mmHg, (4) WBC > 12,000 หรือ < 4,000 หรือ band form > 10%",
       "Severe sepsis (R65.1) พิจารณาเมื่อมี organ dysfunction >= 2 ระบบ เช่น hypotension, oliguria, hypoxemia, thrombocytopenia, metabolic acidosis ตามเกณฑ์เอกสาร",
     ],
     considerMore: [
-      "ถ้าทราบ source ชัด (เช่น pneumonia, pyelonephritis, cholangitis) ให้ใช้ source เป็น principal diagnosis แล้วเพิ่ม Sepsis/Septic shock",
+      "เมื่อทราบ source ชัด (เช่น pneumonia, pyelonephritis, cholangitis) ให้ทบทวน principal diagnosis ตามการวินิจฉัยสุดท้ายและแนวทางตรวจสอบไทยที่ใช้กับกรณีนั้น ไม่สลับรหัสอัตโนมัติ",
       "Septic shock ต้องมี hypotension + poor perfusion หลังได้ fluid พอ หรือจำเป็นต้องใช้ vasopressor",
       "แนวทาง CODING AUDIT: sepsis ต้องมี clinical infection + SIRS และบริบทการรักษาสอดคล้อง (เช่น ATB ต่อเนื่อง); หากให้ ATB สั้นมากแล้วอาการหายเร็วให้ทบทวนว่าเป็น fever/infection เฉพาะที่แทน",
     ],
@@ -97,7 +101,7 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
     investigations: ["CBC", "Blood culture ก่อน antibiotics เมื่อทำได้", "Lactate", "Renal/liver profile", "CXR หรือ imaging ตาม source"],
     icd10: ["A41.9", "R65.1", "R57.2"],
     seeAlso: ["pneumonia", "acute-respiratory-failure", "acute-diarrhea"],
-    refs: ["R1", "R2", "R4", "R5"],
+    refs: ["R1", "R2", "R4", "R5", "R9", "R10"],
     diagnosticCriteria: [
       {
         label: "SIRS + infection",
@@ -131,7 +135,7 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       ],
       supporting: [
         "ส่ง blood culture ก่อน antibiotic เมื่อทำได้",
-        "ถ้าทราบ source ชัด ให้ source เป็น principal แล้วลง sepsis/septic shock เป็น secondary ตามเกณฑ์",
+        "ทบทวนการจัด principal และ secondary จากการวินิจฉัยสุดท้ายและแนวทางตรวจสอบไทยที่ใช้กับกรณีนั้น",
         "septic shock ต้องมี hypotension + poor perfusion หลัง fluid พอ หรือจำเป็นต้องใช้ vasopressor",
       ],
       avoidIf: [
@@ -145,11 +149,11 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
     name: "Pneumonia",
     aliases: ["pneumonia", "ปอดอักเสบ", "aspiration pneumonia", "HAP", "VAP"],
     diagnosisToWrite: [
-      "Pneumonia, unspecified organism (J18.9) - ใช้เมื่อวินิจฉัยปอดอักเสบได้ แต่ยังระบุชนิดเชื้อไม่ได้",
-      "Bacterial pneumonia, unspecified (J15.9) - ใช้เมื่อภาพรวมเข้ากับ bacterial pneumonia แต่ยังไม่ระบุเชื้อจำเพาะ",
-      "Viral pneumonia, unspecified (J12.9) - ใช้เมื่อภาพรวมเข้ากับ viral pneumonia หรือมีผลตรวจไวรัสสนับสนุน",
-      "Aspiration pneumonia (J69.0) - ใช้เมื่อมีประวัติ/ความเสี่ยงสำลักและภาพทางคลินิกหรือภาพถ่ายรังสีสอดคล้อง",
-      "Acute respiratory failure (J96.0) - เพิ่มร่วมเมื่อมี hypoxemia หรือจำเป็นต้องใช้ respiratory support ตามเกณฑ์",
+      "Pneumonia, unspecified organism (J18.9) - ใช้เมื่อแพทย์สรุป pneumonia โดยไม่ระบุเชื้อหรือชนิดจำเพาะ; ถ้าระบุ bronchopneumonia หรือ lobar pneumonia โดยไม่ระบุเชื้อ ให้พิจารณา J18.0 หรือ J18.1 ตามลำดับ",
+      "Bacterial pneumonia, unspecified (J15.9) - ใช้เมื่อแพทย์สรุป bacterial pneumonia แต่ไม่ระบุเชื้อจำเพาะ โดยมีข้อมูลสนับสนุน",
+      "Viral pneumonia, unspecified (J12.9) - ใช้เมื่อแพทย์สรุป viral pneumonia แต่ไม่ระบุไวรัสจำเพาะ โดยมีข้อมูลสนับสนุน",
+      "Aspiration pneumonia (J69.0) - ใช้เมื่อแพทย์สรุป aspiration pneumonitis/pneumonia จากอาหารหรือสิ่งอาเจียนโดยมีข้อมูลสนับสนุน ไม่ใช้ความเสี่ยงสำลักเพียงอย่างเดียว",
+      "Acute respiratory failure (J96.0) - พิจารณาลงเมื่อแพทย์วินิจฉัย acute respiratory failure ร่วม โดยมีหลักฐานภาวะหายใจล้มเหลวสอดคล้องและเกณฑ์ตรวจสอบที่ใช้กับกรณีนั้น",
     ],
     thinkWhen: [
       "มีอาการเข้าได้ เช่น ไข้ ไอ หอบ เสมหะ เจ็บหน้าอก/pleuritic pain ร่วมกับ CXR เข้าได้กับ pneumonia",
@@ -157,9 +161,9 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       "กรณี bacterial pneumonia ควรมีหลักฐานเชื้อจาก true sputum/gram stain/culture สนับสนุน",
     ],
     considerMore: [
-      "ถ้า O2 sat < 90% หรือ PaO2 < 55 หรือจำเป็นต้องใส่ท่อ/ventilator ให้เพิ่ม Acute respiratory failure (J96.0)",
+      "หากมี hypoxemia หรือจำเป็นต้องใส่ท่อ/ventilator ให้ทบทวนว่าแพทย์วินิจฉัย acute respiratory failure หรือไม่; ไม่ลง J96.0 อัตโนมัติจากข้อมูลอย่างเดียว",
       "ถ้ามี COPD ร่วมและรับไว้รักษาเพราะปอดอักเสบเป็นหลัก ให้ใช้ Pneumonia เป็น principal diagnosis และลง COPD exacerbation เป็น secondary",
-      "ถ้า gram stain/culture สนับสนุน bacterial cause ให้พิจารณา Bacterial pneumonia (J15.9)",
+      "ผล gram stain/culture อาจสนับสนุนการทบทวนสาเหตุ; รหัส J15.9 ใช้เมื่อแพทย์สรุป bacterial pneumonia โดยไม่ระบุเชื้อจำเพาะ",
       "ถ้าทราบเชื้อชัดเจน ควรระบุ pneumonia ตามเชื้อแทนคำกว้าง",
       "ถ้ามี dysphagia/stroke/feeding tube/aspiration risk ให้คิด aspiration pneumonia",
       "หากเป็น HAP/VAP ให้เขียนคำเต็มใน summary และพิจารณา Y95 ตามบริบท",
@@ -169,9 +173,9 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       "ไม่ใช้คำย่อ CAP/HAP ใน summary",
     ],
     investigations: ["CXR", "CBC", "SpO2/ABG เมื่อ severe", "Sputum/gram/culture เมื่อเหมาะสม"],
-    icd10: ["J18.9", "J15.9", "J12.9", "J69.0", "J96.0"],
+    icd10: ["J18.9", "J18.0", "J18.1", "J15.9", "J12.9", "J69.0", "J96.0"],
     seeAlso: ["sepsis-septic-shock", "acute-respiratory-failure"],
-    refs: ["R2", "R4", "R5"],
+    refs: ["R2", "R4", "R5", "R9", "R10", "R11", "R12"],
     diagnosticCriteria: [
       {
         label: "Clinical + CXR criteria",
@@ -185,7 +189,7 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       {
         label: "Acute respiratory failure co-diagnosis",
         criteria:
-          "พิจารณาเพิ่ม ARF (J96.0) เมื่อ O2 sat < 90% หรือ PaO2 < 55 หรือจำเป็นต้อง respiratory support",
+          "ทบทวน ARF (J96.0) จากการวินิจฉัยและหลักฐานการหายใจล้มเหลว; ค่าออกซิเจนหรือการใช้ respiratory support เพียงอย่างเดียวไม่ยืนยันรหัส",
         priority: "supporting",
         sourceType: "thai_reference",
         sourceNote: "CODING AUDIT 2562",
@@ -206,7 +210,7 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       supporting: [
         "มีหลักฐานเชื้อจาก true sputum/gram stain/culture -> พิจารณา bacterial/specific organism",
         "มี aspiration risk (dysphagia, stroke, feeding tube) -> พิจารณา aspiration pneumonia",
-        "O2 sat < 90% หรือ PaO2 < 55 หรือใช้ ventilator -> เพิ่ม ARF (J96.0)",
+        "ค่าออกซิเจน, ABG และ ventilator เป็นหลักฐานให้ทบทวนภาวะหายใจล้มเหลว ไม่ใช่คำสั่งเพิ่ม J96.0 อัตโนมัติ",
       ],
       avoidIf: ["ยังไม่มีภาพรังสีสนับสนุน แต่รีบลง pneumonia ในผู้ใหญ่", "ลง bacterial pneumonia จาก WBC สูงอย่างเดียว"],
     },
@@ -428,23 +432,23 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
     aliases: ["arf", "respiratory failure", "หายใจล้มเหลวเฉียบพลัน"],
     diagnosisToWrite: ["Acute respiratory failure (J96.0)"],
     thinkWhen: [
-      "O2 sat < 90% หรือ PaO2 < 55 หรือจำเป็นต้องใส่ท่อ/ventilator/ambu support",
+      "ภาวะผิดปกติของ oxygenation หรือ ventilation ในบริบททางคลินิก พร้อมทบทวน SpO2, PaO2, PaCO2, pH และเหตุผลที่ใช้ respiratory support ตามความเหมาะสม",
       "ในราย refer ที่ยังต้องใช้ ventilator ต่อเนื่องแม้พยายาม wean แล้วไม่สำเร็จ ยังสนับสนุน ARF",
     ],
     considerMore: ["แยก underlying cause เช่น pneumonia/COPD/asthma/heart failure"],
-    notYetDiagnosis: ["ไม่ลง ARF ถ้าไม่มี hypoxemia หรือไม่ได้ต้องการ respiratory support จริง"],
+    notYetDiagnosis: ["ไม่ลง ARF จากค่า SpO2 ต่ำ การให้ออกซิเจน หรือใส่ท่อเพียงอย่างเดียว; ภาวะ hypercapnic respiratory failure อาจไม่ได้มี hypoxemia รุนแรง"],
     investigations: ["SpO2", "ABG", "CXR", "Respiratory support requirement"],
     icd10: ["J96.0"],
     seeAlso: ["pneumonia", "sepsis-septic-shock"],
-    refs: ["R1", "R2", "R4", "R5"],
+    refs: ["R1", "R2", "R4", "R5", "R9", "R10", "R12"],
     sourceExamples: [
       "CODING AUDIT 2562 p.15 (Respiratory failure): PaO2 < 55 mmHg or O2 sat < 90% — Acute respiratory failure J96.0",
       "CODING AUDIT 2562 p.15: ให้ J96.0 + Ventilator (เมื่อเข้าเกณฑ์และมีการสนับสนุนในบันทึก)",
     ],
     chartChecklist: {
-      mustHave: ["เข้าเกณฑ์ hypoxemia (เช่น O2 sat < 90% หรือ PaO2 < 55) หรือจำเป็นต้อง respiratory support", "มีการวินิจฉัยและการรักษาสอดคล้อง"],
+      mustHave: ["บันทึกการวินิจฉัย ARF โดยแพทย์และหลักฐาน oxygenation/ventilation ที่สอดคล้องตามบริบท", "มีการวินิจฉัยและการรักษาสอดคล้อง"],
       supporting: ["ABG/SpO2 trend รองรับ", "ระบุสาเหตุหลักของ ARF ร่วม (pneumonia/COPD/asthma/HF)"],
-      avoidIf: ["ยังไม่พบ hypoxemia และไม่ต้องการ respiratory support", "ลง ARF จาก CXR/อาการอย่างเดียวโดยไม่มีเกณฑ์ออกซิเจนรองรับ"],
+      avoidIf: ["ไม่มีหลักฐานความผิดปกติของ oxygenation หรือ ventilation ที่สอดคล้องกับ ARF", "ลง ARF จาก CXR/อาการหรือเครื่องช่วยหายใจอย่างเดียวโดยไม่มีหลักฐานสนับสนุน"],
     },
   },
   {
@@ -511,7 +515,7 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
       "Chronic obstructive pulmonary disease with acute lower respiratory infection (J44.0) - ใช้เมื่อ COPD กำเริบร่วมกับ LRTI",
       "Chronic obstructive pulmonary disease with acute exacerbation, unspecified (J44.1) - ใช้เมื่อเป็น AECOPD โดยยังไม่ระบุ LRTI",
       "Chronic obstructive pulmonary disease, unspecified (J44.9) - ใช้เมื่อเป็นโรคประจำตัว COPD โดยไม่มีข้อมูลกำเริบชัด",
-      "Acute respiratory failure (J96.0) - เพิ่มร่วมเมื่อเข้าเกณฑ์ hypoxemia/respiratory support",
+      "Acute respiratory failure (J96.0) - เพิ่มร่วมเมื่อแพทย์วินิจฉัย acute respiratory failure และมีหลักฐานสนับสนุนตามบริบท ไม่อาศัยค่า O2 หรือ respiratory support เพียงอย่างเดียว",
     ],
     thinkWhen: [
       "มีประวัติ COPD เดิมและมีอาการกำเริบชัด -> พิจารณา J44.1",
@@ -551,10 +555,10 @@ export const DISEASE_SUMMARIES: DiseaseSummary[] = [
     aliases: ["asthma attack", "asthma exacerbation", "หอบหืดกำเริบ"],
     diagnosisToWrite: [
       "Asthma with acute exacerbation (J45.9) - ใช้เมื่อมี asthma attack/exacerbation ชัดเจน",
-      "Acute respiratory failure (J96.0) - เพิ่มร่วมเมื่อเข้าเกณฑ์ hypoxemia/respiratory support",
+      "Acute respiratory failure (J96.0) - เพิ่มร่วมเมื่อแพทย์วินิจฉัย acute respiratory failure และมีหลักฐานสนับสนุนตามบริบท ไม่อาศัยค่า O2 หรือ respiratory support เพียงอย่างเดียว",
     ],
     thinkWhen: ["มีประวัติ asthma และมีอาการกำเริบชัด"],
-    considerMore: ["ถ้ามี hypoxemia รุนแรงหรือใส่ท่อ ให้เพิ่ม Acute respiratory failure (J96.0)"],
+    considerMore: ["ถ้ามี hypoxemia รุนแรงหรือใส่ท่อ ให้ทบทวนว่ามีการวินิจฉัย Acute respiratory failure (J96.0) พร้อมหลักฐานสนับสนุนหรือไม่"],
     notYetDiagnosis: ["ไม่ลง pneumonia หากยังไม่มีข้อมูลติดเชื้อหรือ CXR สนับสนุน"],
     investigations: ["SpO2", "ABG เมื่อ severe", "CXR ตามข้อบ่งชี้"],
     icd10: ["J45.9", "J96.0"],

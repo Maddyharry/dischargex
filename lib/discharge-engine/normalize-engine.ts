@@ -20,9 +20,9 @@ function mapDx(text: string, icd: string, role: DiagnosisEngineItem["role"]): Di
     text,
     icd10: icd || undefined,
     role,
-    confidence: "likely_supported",
+    confidence: "suggest_if_documented",
     evidence: [],
-    trust_label: "supported_by_chart",
+    trust_label: "missing_documentation",
   };
 }
 
@@ -30,9 +30,9 @@ function mapProcLine(line: string): ProcedureEngineItem {
   return {
     text: line,
     category: "unknown",
-    confidence: "likely_supported",
+    confidence: "suggest_if_documented",
     evidence: [],
-    trust_label: "supported_by_chart",
+    trust_label: "missing_documentation",
   };
 }
 
@@ -49,9 +49,9 @@ export function synthesizeEngineFromBlocks(blocks: NormalizedBlock[]): Discharge
   const principal_diagnosis: DiagnosisEngineItem = {
     text: principal || "",
     icd10: principalIcd || undefined,
-    confidence: principal ? "likely_supported" : "suggest_if_documented",
+    confidence: "suggest_if_documented",
     evidence: [],
-    trust_label: principal ? "supported_by_chart" : "missing_documentation",
+    trust_label: "missing_documentation",
   };
 
   return {
@@ -86,12 +86,14 @@ export function alignPrincipalEngineToPrincipalBlock(
   if (!pb) return engine;
   const text = (pb.content || "").trim();
   const icd = (pb.icd10 || "").trim();
+  const unchanged = text === engine.principal_diagnosis.text?.trim() && icd === (engine.principal_diagnosis.icd10 || "").trim();
   return {
     ...engine,
     principal_diagnosis: {
       ...engine.principal_diagnosis,
-      text: text || engine.principal_diagnosis.text,
-      icd10: icd || engine.principal_diagnosis.icd10 || undefined,
+      ...(!unchanged ? { confidence: "suggest_if_documented" as const, evidence: [], trust_label: "missing_documentation" as const, icd10_tm: undefined } : {}),
+      text,
+      icd10: icd || undefined,
     },
   };
 }

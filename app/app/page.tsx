@@ -966,6 +966,7 @@ function PageContent() {
 
       setBlocks(refreshedBlocks);
       setWarnings(parsed.result.warnings || []);
+      if (parsed.result.warnings?.length) setCollapsedPanels(prev => ({ ...prev, warnings: false }));
       setMeta(parsed.result.meta);
       setPreprocess(parsed.result.preprocess || emptyPreprocess());
       setEngine(parsed.result.engine ?? null);
@@ -1230,6 +1231,7 @@ function PageContent() {
       setSummaryProgress("applying_results");
       setBlocks(nextBlocks);
       setWarnings(parsed.result.warnings || []);
+      if (parsed.result.warnings?.length) setCollapsedPanels(prev => ({ ...prev, warnings: false }));
       setMeta(parsed.result.meta);
       setPreprocess(parsed.result.preprocess || emptyPreprocess());
       setEngine(parsed.result.engine ?? null);
@@ -2178,7 +2180,7 @@ function PageContent() {
                 <Stat label="LOS Days" value={meta.losDays ?? "-"} />
                 <Stat label="Adj RW (โมเดลประมาณการ)" value={meta.adjrw ?? "-"} />
                 <Stat
-                  label="Confidence"
+                  label="ความพร้อมข้อมูล (ไม่ใช่ความถูกต้องทางคลินิก)"
                   value={
                     <div className="flex items-center gap-2">
                       <span>{meta.diagnosis_confidence}</span>
@@ -2540,7 +2542,7 @@ function PageContent() {
             </CollapsibleCard>
 
             <CollapsibleCard
-              title="Warnings"
+              title={warnings.length ? `Warnings (${warnings.length})` : "Warnings"}
               subtitle="สิ่งที่ควรทวนก่อน copy ไปใช้"
               collapsed={collapsedPanels.warnings}
               onToggle={() => togglePanel("warnings")}

@@ -302,6 +302,22 @@ describe("AI privacy request boundaries", () => {
     expect(mocks.openaiCreate).not.toHaveBeenCalled();
   });
 
+  it("preserves clinician-authored diagnosis and code in real recalc route with mocked providers", async () => {
+    configureSummaryUser();
+    process.env.OPENAI_API_KEY = "test-key";
+    const principal = { key: "principal_dx", title: "Principal", order: 1, content: "Acute kidney injury", icd10: "N17.9" };
+    mocks.openaiCreate.mockResolvedValue({ output_text: JSON.stringify({ blocks: [{ ...principal, content: "Pneumonia", icd10: "J18.9" }], warnings: [], meta: { adjrw_estimate: 2.1 } }) });
+    const response = await summarizePost(request("https://app.test/api/summarize", {
+      mode: "recalc", inputs: { order_sheet: "Synthetic case. Final diagnosis: acute kidney injury." },
+      currentBlocks: [principal], settings: { fast: true, model: "gpt-5-mini" },
+    }));
+    const payload = await response.json();
+    expect(response.status, JSON.stringify(payload)).toBe(200);
+    expect(payload.result.blocks).toContainEqual(expect.objectContaining({ key: "principal_dx", content: "Acute kidney injury", icd10: "N17.9" }));
+    expect(payload.result.warnings.join(" ")).toContain("Review recalculation:");
+    expect(payload.result.meta.adjrw).toBeNull();
+  });
+
   it("rejects an unpriced public model before any OpenAI call", async () => {
     configureSummaryUser();
     const response = await summarizePost(request("https://app.test/api/summarize", {
