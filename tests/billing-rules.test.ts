@@ -10,9 +10,16 @@ import {
   getAddonPrice,
   getDailyApproxLimit,
   NEW_USAGE_POLICY_EFFECTIVE_FROM,
+  TRIAL_TOTAL_SUMMARY_LIMIT,
+  TRIAL_DAILY_SUMMARY_LIMIT,
 } from "../lib/billing-rules";
 
 describe("billing rules", () => {
+  it("keeps the trial cap at 5 successful cases total and 2 per day", () => {
+    expect(TRIAL_TOTAL_SUMMARY_LIMIT).toBe(5);
+    expect(TRIAL_DAILY_SUMMARY_LIMIT).toBe(2);
+    expect(getDailyApproxLimit("trial").summaryPerDay).toBe(TRIAL_DAILY_SUMMARY_LIMIT);
+  });
   it("normalizes legacy plan ids", () => {
     expect(normalizePlanId("basic")).toBe("basic_monthly");
     expect(normalizePlanId("pro")).toBe("pro_monthly");

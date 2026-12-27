@@ -7,6 +7,7 @@ import {
   getCreditCycleBounds,
   getApproxMonthlySummaryCases,
   getDailyApproxLimit,
+  TRIAL_TOTAL_SUMMARY_LIMIT,
   getPeriodBounds,
   getPlanDefinition,
   isPaidPlan,
@@ -225,7 +226,7 @@ async function getUsage(req: Request) {
         },
       })
     : null;
-  const trialSummaryLimit = normalizedPlanId === "trial" ? 5 : null;
+  const trialSummaryLimit = normalizedPlanId === "trial" ? TRIAL_TOTAL_SUMMARY_LIMIT : null;
   const isAdminUser = dbUser?.role === "admin";
   const chatDailyLimitReached = !isAdminUser && chatUsedToday >= dailyApprox.chatPerDay;
   const summaryDailyLimitReached = !isAdminUser && summaryUsedToday >= dailyApprox.summaryPerDay;

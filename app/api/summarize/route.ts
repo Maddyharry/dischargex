@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveEmailFromBearerToken } from "@/lib/api-token";
 import {
   getDailyApproxLimit,
+  TRIAL_TOTAL_SUMMARY_LIMIT,
   getCreditCycleBounds,
   getPeriodBounds,
   getPlanDefinition,
@@ -877,7 +878,7 @@ export async function POST(req: Request) {
           },
         })
       : 0;
-    const trialSummaryLimit = 5;
+    const trialSummaryLimit = TRIAL_TOTAL_SUMMARY_LIMIT;
     const summaryApproxLimit = getDailyApproxLimit(plan, dbUser?.periodStartedAt).summaryPerDay;
     const nextDailyResetAt = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
 

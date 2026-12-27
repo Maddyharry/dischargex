@@ -46,6 +46,9 @@ function parsePositiveInt(raw: string | undefined, fallback: number) {
   return fallback;
 }
 
+export const TRIAL_TOTAL_SUMMARY_LIMIT = 5;
+export const TRIAL_DAILY_SUMMARY_LIMIT = 2;
+
 const TRIAL_DURATION_DAYS = parsePositiveInt(process.env.TRIAL_DURATION_DAYS, 14);
 const TRIAL_CREDITS_PER_CYCLE = parsePositiveInt(process.env.TRIAL_CREDITS_PER_CYCLE, 10000);
 const TRIAL_CREDIT_CYCLE_DAYS = parsePositiveInt(
@@ -137,7 +140,7 @@ export const ADDON_OPTIONS: AddonCreditOption[] = [
 ];
 
 const PLAN_DAILY_APPROX_LIMITS: Record<PlanId, PlanDailyApproxLimit> = {
-  trial: { chatPerDay: 20, summaryPerDay: 2 },
+  trial: { chatPerDay: 20, summaryPerDay: TRIAL_DAILY_SUMMARY_LIMIT },
   basic_monthly: { chatPerDay: 40, summaryPerDay: 5 },
   basic_yearly: { chatPerDay: 40, summaryPerDay: 5 },
   standard_monthly: { chatPerDay: 140, summaryPerDay: 10 },
