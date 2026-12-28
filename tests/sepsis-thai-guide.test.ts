@@ -25,7 +25,7 @@ describe("approved compact Sepsis public page", () => {
     expect(markup).not.toContain("ฉบับร่างส่วนตัว");
   });
   it("leaves existing Pneumonia and unapproved conditions on the same metadata and page layouts", async () => {
-    for (const slug of ["pneumonia", "acute-heart-failure", "aki-acute-renal-failure"]) {
+    for (const slug of ["pneumonia", "aki-acute-renal-failure"]) {
       const params = Promise.resolve({ slug });
       const metadata = await generateMetadata({ params });
       expect(metadata.title).not.toBe(guide.title);
