@@ -255,6 +255,7 @@ function PageContent() {
   const searchParams = useSearchParams();
   const { setWorkspaceSnapshot, openFeedbackTo } = useFeedbackContext();
   const [orderSheet, setOrderSheet] = useState("");
+  const cultureAskedRef = useRef(false);
   const [cultureQuery, setCultureQuery] = useState<{ useBoost:boolean; inputSnapshot:string } | null>(null);
   const [other, setOther] = useState("");
   const [uploadedImages, setUploadedImages] = useState<UploadedImageInput[]>([]);
@@ -1140,9 +1141,12 @@ function PageContent() {
   }
 
   async function handleGenerate(useBoost = false, cultureAnswer?:CultureAnswer) {
+    if (generateInFlightRef.current) return;
     const currentSnapshot=JSON.stringify([orderSheet,other]);
+    if (!cultureAnswer && cultureQuery?.inputSnapshot===currentSnapshot) return;
     // Optional, no API call or credit use before answering; never affect fixed guest tutorial.
-    if (!bypassWorkspaceApi && !cultureAnswer && shouldAskBloodCulture(orderSheet+"\n"+other)) {
+    if (!bypassWorkspaceApi && !cultureAnswer && shouldAskBloodCulture(orderSheet+"\n"+other,cultureAskedRef.current)) {
+      cultureAskedRef.current=true;
       setCultureQuery({useBoost,inputSnapshot:currentSnapshot});
       return;
     }
@@ -1270,6 +1274,7 @@ function PageContent() {
   }
 
   function handleNewPatient() {
+    cultureAskedRef.current=false;
     setCultureQuery(null);
     setOrderSheet("");
     setOther("");
@@ -1295,6 +1300,8 @@ function PageContent() {
   }
 
   function handleRetryWorkspaceTutorial() {
+    cultureAskedRef.current=false;
+    setCultureQuery(null);
     try {
       mockOrderSheetPopupRef.current?.close();
     } catch {
@@ -2103,7 +2110,7 @@ function PageContent() {
               <button
                 type="button"
                 onClick={() => void handleGenerate(false)}
-                disabled={loading || !hasClinicalInput || Boolean(summaryQuotaNotice)}
+                disabled={loading || !hasClinicalInput || Boolean(summaryQuotaNotice) || cultureQuery?.inputSnapshot===JSON.stringify([orderSheet,other])}
                 title={
                   !hasClinicalInput
                     ? "วางข้อความ order sheet หรืออัปโหลดรูปอย่างน้อย 1 อย่าง"
