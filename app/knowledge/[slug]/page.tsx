@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { getPublicKnowledgeSlugs, getPublicKnowledgeTopic } from "@/lib/knowledge-seo";
 
 const SITE_URL = "https://dischargex.net";
-const PNEUMONIA_TITLE = "Pneumonia ICD-10: ปอดอักเสบใช้รหัส J18.9 เมื่อไร?";
-const PNEUMONIA_DESCRIPTION = "ทบทวนรหัส ICD-10 สำหรับปอดอักเสบ: ใช้ J18.9 เมื่อระบุเพียง pneumonia โดยไม่ระบุเชื้อหรือชนิด พร้อมจุดตรวจทานก่อนสรุปชาร์ต IPD";
+const PNEUMONIA_TITLE = "Pneumonia ICD-10: J18.9 ใช้เมื่อไร? พร้อมตัวอย่างสรุปชาร์จ";
+const PNEUMONIA_DESCRIPTION = "แยก J18.9 ปอดอักเสบไม่ระบุเชื้อ จาก aspiration pneumonia J69.0 พร้อมตัวอย่างเคสสมมติ ข้อควรระวัง และแหล่ง WHO ICD-10";
 const PNEUMONIA_REFERENCE_URL = "https://icd.who.int/browse10/2019/en/GetConcept?ConceptId=J18";
 
 export function generateStaticParams() {
@@ -158,8 +158,8 @@ export default async function KnowledgeTopicPage({ params }: { params: Promise<{
           เนื้อหานี้มาจากแคตตาล็อกอ้างอิงของ DischargeX ใช้เพื่อช่วยทบทวนเท่านั้น โปรดตรวจสอบกับเวชระเบียนต้นฉบับและแนวทางฉบับเต็มก่อนใช้งานจริง
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link href="/summary-charge" className="rounded-xl bg-cyan-600 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-500">ลองใช้งาน</Link>
-          <Link href="/pricing" className="rounded-xl border border-slate-600 px-5 py-3 text-sm font-semibold hover:border-cyan-500">ดูแพ็กเกจ</Link>
+          <Link href={isPneumonia ? "/app/guest?tutorial=1" : "/summary-charge"} className="rounded-xl bg-cyan-600 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-500">{isPneumonia ? "ลองเดโมด้วยเคสสมมติ" : "ลองใช้งาน"}</Link>
+          <Link href={isPneumonia ? "/login" : "/pricing"} className="rounded-xl border border-slate-600 px-5 py-3 text-sm font-semibold hover:border-cyan-500">{isPneumonia ? "สมัครทดลองใช้ 5 เคส / 14 วัน (สูงสุด 2 เคส/วัน)" : "ดูแพ็กเกจ"}</Link>
         </div>
       </article>
     </main>
