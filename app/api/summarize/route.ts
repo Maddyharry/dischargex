@@ -1,3 +1,4 @@
+import { NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS } from "@/lib/discharge-engine/nhso-audit-2569";
 import { reviewClinicalBlocks, mergeReviewedRecalcBlock } from "@/lib/discharge-engine/review-clinical-blocks";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
@@ -1269,6 +1270,7 @@ export async function POST(req: Request) {
             "Never revise coding to maximize RW/AdjRW without chart evidence.",
             "Principal diagnosis must be one documented main condition. Preserve current clinician-authored grouping and flag ambiguity.",
             "Diagnosis fields must be full English terms. No abbreviations. No parentheses.",
+            ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
             "Investigations, Treatment, and Home medication may use standard medical abbreviations, common drug shorthand, and concise workflow-friendly wording.",
             "ICD-9 must contain procedures ONLY.",
             "Outcome must start with one of only: improved, refer, dead, against advice; if final disposition is not documented, leave blank. Never infer outcome from a planned action or unrelated mention.",
@@ -1291,6 +1293,7 @@ export async function POST(req: Request) {
             "Concept layer: normalize findings into concepts with onset + evidence strength + active management BEFORE ICD mapping.",
             "Complex cases: populate case_graph (underlying vs acute vs organ/metabolic complications) and activate relevant pattern_pack ids in engine.active_pattern_packs.",
             "Diagnosis fields must be full English terms. No abbreviations. No parentheses.",
+            ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
             "Principal diagnosis must be exactly ONE documented main condition established after study by the responsible clinician; if no final disease is established, use the documented main symptom/sign as appropriate.",
             "Comorbidity may contain MULTIPLE diagnoses (comma-separated).",
             "Complication may contain MULTIPLE diagnoses (comma-separated).",
