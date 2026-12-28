@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicKnowledgeSlugs, getPublicKnowledgeTopic } from "@/lib/knowledge-seo";
+import { SEPSIS_THAI_GUIDE } from "@/lib/sepsis-thai-guide";
+import { SepsisThaiGuide } from "@/components/SepsisThaiGuide";
 
 const SITE_URL = "https://dischargex.net";
 const PNEUMONIA_TITLE = "Pneumonia ICD-10: J18.9 ใช้เมื่อไร? พร้อมตัวอย่างสรุปชาร์จ";
@@ -17,10 +19,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const topic = getPublicKnowledgeTopic(slug);
   if (!topic) return { title: "ไม่พบหัวข้อความรู้", robots: { index: false, follow: false } };
   const isPneumonia = topic.slug === "pneumonia";
-  const title = isPneumonia ? PNEUMONIA_TITLE : `${topic.name} | แนวทางทบทวนรหัสโรค`;
+  const isSepsis = topic.slug === "sepsis-septic-shock";
+  const title = isPneumonia ? PNEUMONIA_TITLE : isSepsis ? SEPSIS_THAI_GUIDE.title : `${topic.name} | แนวทางทบทวนรหัสโรค`;
   const description = isPneumonia
     ? PNEUMONIA_DESCRIPTION
-    : `หัวข้ออ้างอิงสำหรับทบทวน ${topic.name} และรหัสที่เกี่ยวข้องจากแคตตาล็อกความรู้ DischargeX`;
+    : isSepsis ? SEPSIS_THAI_GUIDE.description : `หัวข้ออ้างอิงสำหรับทบทวน ${topic.name} และรหัสที่เกี่ยวข้องจากแคตตาล็อกความรู้ DischargeX`;
   const url = `${SITE_URL}/knowledge/${topic.slug}`;
   return {
     title,
@@ -118,6 +121,8 @@ export default async function KnowledgeTopicPage({ params }: { params: Promise<{
       { "@type": "ListItem", position: 3, name: topic.name, item: `${SITE_URL}/knowledge/${topic.slug}` },
     ],
   };
+
+  if (topic.slug === "sepsis-septic-shock") return <SepsisThaiGuide breadcrumbJsonLd={breadcrumbJsonLd} />;
 
   return (
     <main className="min-h-screen bg-[#081120] px-4 py-10 text-slate-100">
