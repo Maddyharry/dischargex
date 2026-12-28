@@ -1,5 +1,7 @@
 "use client";
 
+import { shouldAskBloodCulture, CULTURE_ANSWER_TEXT, swapExistingPrincipal, type CultureAnswer } from "@/lib/discharge-engine/principal-clinical-review";
+import { CultureReviewQuestion } from "@/app/components/CultureReviewQuestion";
 import React, { useEffect, useRef, useState, forwardRef } from "react";
 import Link from "next/link";
 import BoostPurchaseButton from "@/app/components/BoostPurchaseButton";
@@ -253,6 +255,7 @@ function PageContent() {
   const searchParams = useSearchParams();
   const { setWorkspaceSnapshot, openFeedbackTo } = useFeedbackContext();
   const [orderSheet, setOrderSheet] = useState("");
+  const [cultureQuery, setCultureQuery] = useState<{ useBoost:boolean; inputSnapshot:string } | null>(null);
   const [other, setOther] = useState("");
   const [uploadedImages, setUploadedImages] = useState<UploadedImageInput[]>([]);
   const [imagesRedactedConfirmed, setImagesRedactedConfirmed] = useState(false);
@@ -1090,14 +1093,14 @@ function PageContent() {
   }
 
   function applyPrincipalAlternative(option: PrincipalAlternative) {
-    void trackWorkspaceTelemetry("summary:apply_principal_alternative", {
-      strategy: summaryStrategy,
-      selected: option.text,
-      kind: option.kind,
-      evidenceHintsCount: option.evidenceHints.length,
-      beforePrincipal: getBlockValue("principal_dx", blocks).slice(0, 120),
-      diagnosisKey: diagnosisKeyOf(option.text),
-    });
+    // A suggestion is not a new diagnosis. Only allow an already documented comorbidity,
+    // with user confirmation; onset-ambiguous or unsupported options stay review-only.
+    const nextItems = swapExistingPrincipal(buildDiagnosisItemsFromBlocks(blocks), option.text);
+    if (!nextItems || option.evidenceHints.length > 0 || option.kind !== "recommended") {
+      setError("ยังไม่สลับ PDx: ทบทวนหลักฐานและกลุ่มโรคก่อน สามารถปรับในฉบับร่างด้วยตนเองเมื่อยืนยันแล้ว");
+      return;
+    }
+    if (!window.confirm("ยืนยันว่าทบทวนหลักฐานและเหตุรับไว้รักษาแล้ว สลับโรคหลักกับโรคร่วมในร่างนี้หรือไม่? จะไม่แก้เวชระเบียนโดยอัตโนมัติ")) return;
     setUndoAlternativeSnapshot({
       blocks: blocks.map((b) => ({ ...b })),
       warnings: [...warnings],
@@ -1105,11 +1108,9 @@ function PageContent() {
       engine: engine ? JSON.parse(JSON.stringify(engine)) as DischargeEnginePayload : null,
       diagnosisItems: diagnosisItems.map((d) => ({ ...d })),
     });
-    const nextBlocksBase = blocks.map((b) =>
-      b.key === "principal_dx" ? { ...b, content: option.text } : b
+    const finalBlocks = recomputeBlocksFromDiagnosis(blocks, nextItems).map((b) =>
+      blocks.find(old => old.key===b.key)?.content !== b.content ? {...b,icd10:""} : b
     );
-    const nextItems = buildDiagnosisItemsFromBlocks(nextBlocksBase);
-    const finalBlocks = recomputeBlocksFromDiagnosis(nextBlocksBase, nextItems);
     setSelectedPrincipalAlternative(option.text);
     setDiagnosisItems(nextItems);
     setBlocks(finalBlocks);
@@ -1138,7 +1139,15 @@ function PageContent() {
     });
   }
 
-  async function handleGenerate(useBoost = false) {
+  async function handleGenerate(useBoost = false, cultureAnswer?:CultureAnswer) {
+    const currentSnapshot=JSON.stringify([orderSheet,other]);
+    // Optional, no API call or credit use before answering; never affect fixed guest tutorial.
+    if (!bypassWorkspaceApi && !cultureAnswer && shouldAskBloodCulture(orderSheet+"\n"+other)) {
+      setCultureQuery({useBoost,inputSnapshot:currentSnapshot});
+      return;
+    }
+    const otherForGeneration= cultureAnswer ? [other,CULTURE_ANSWER_TEXT[cultureAnswer]].filter(Boolean).join("\n") : other;
+    setCultureQuery(null);
     if (generateInFlightRef.current) return;
     if (uploadedImages.length > 0 && !imagesRedactedConfirmed) {
       setError("ก่อนสร้างสรุป กรุณาตรวจทานและปกปิดข้อมูลในรูป แล้วทำเครื่องหมายยืนยันด้านล่าง");
@@ -1148,13 +1157,14 @@ function PageContent() {
       const confirmation = buildSummaryCreditConfirmation({
         requiredCredits: getSummaryCreditRequirement({
           orderSheetLength: orderSheet.length,
-          otherLength: other.length,
+          otherLength: otherForGeneration.length,
           imageCount: uploadedImages.length,
         }),
         useBoost,
       });
       if (confirmation && !window.confirm(confirmation)) return;
     }
+    if (cultureAnswer) setOther(otherForGeneration);
     generateInFlightRef.current = true;
     setLoading(true);
     setSummaryProgress("preparing");
@@ -1183,7 +1193,7 @@ function PageContent() {
       }
 
       const requestFingerprint = JSON.stringify({
-        orderSheet, other, images: uploadedImages.map((image) => [image.name, image.dataUrl]),
+        orderSheet, other:otherForGeneration, images: uploadedImages.map((image) => [image.name, image.dataUrl]),
         imagesRedactedConfirmed, summaryStrategy,
       });
       const pendingRequest = pendingGenerateRequestRef.current;
@@ -1205,7 +1215,7 @@ function PageContent() {
           template: { blocks: DEFAULT_BLOCKS },
           inputs: {
             order_sheet: orderSheet,
-            other,
+            other:otherForGeneration,
           },
           imageInputs: uploadedImages.map((img) => ({ name: img.name, dataUrl: img.dataUrl })),
           imagesRedactedConfirmed,
@@ -1260,6 +1270,7 @@ function PageContent() {
   }
 
   function handleNewPatient() {
+    setCultureQuery(null);
     setOrderSheet("");
     setOther("");
     setUploadedImages([]);
@@ -2063,6 +2074,11 @@ function PageContent() {
                   ↓
                 </div>
               ) : null}
+            {cultureQuery && cultureQuery.inputSnapshot===JSON.stringify([orderSheet,other]) ? (
+              <CultureReviewQuestion disabled={loading||Boolean(summaryQuotaNotice)}
+                onAnswer={(value)=>void handleGenerate(cultureQuery.useBoost,value)}
+                onCancel={()=>setCultureQuery(null)} />
+            ):null}
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950/60 px-2 py-1.5 text-xs">
                 <button
@@ -2272,6 +2288,7 @@ function PageContent() {
                             <button
                               type="button"
                               onClick={() => applyPrincipalAlternative(opt)}
+                              disabled={opt.kind !== "recommended" || opt.evidenceHints.length>0 || !diagnosisItems.some(d=>d.bucket==="comorbidity" && d.text.trim().toLowerCase()===opt.text.trim().toLowerCase())}
                               className="rounded-lg border border-cyan-600 px-2 py-1 text-xs text-cyan-200 hover:bg-cyan-800/30"
                             >
                               ใช้ตัวเลือกนี้

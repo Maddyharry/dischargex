@@ -1,3 +1,4 @@
+import { THAI_PRINCIPAL_REVIEW_INSTRUCTIONS, sepsisClinicalReview } from "@/lib/discharge-engine/principal-clinical-review";
 import { NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS } from "@/lib/discharge-engine/nhso-audit-2569";
 import { reviewClinicalBlocks, mergeReviewedRecalcBlock } from "@/lib/discharge-engine/review-clinical-blocks";
 import { NextResponse } from "next/server";
@@ -669,6 +670,8 @@ async function runRecalcPass(params: {
     "Return ONLY JSON. No markdown. No extra explanation outside JSON.",
     "RECALC MODE:",
     "Use CURRENT BLOCKS as the source of truth for diagnosis grouping.",
+    ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
+    ...THAI_PRINCIPAL_REVIEW_INSTRUCTIONS,
     "Preserve all current block text and grouping exactly; flag contradictions for clinician review. Never substitute diagnoses or assign codes to a different diagnosis.",
     "Preserve block content exactly.",
     "Your main job is to update ICD-10 / ICD-10-TM mapping per block, keep or improve ICD-9-CM procedure lines when supported, warnings, and meta.adjrw_estimate / meta.upgrade.",
@@ -1249,6 +1252,8 @@ export async function POST(req: Request) {
             "Source rule: CLINICAL TEXT is ORDER_SHEET plus optional OTHER only. Lab/imaging evidence must appear inside ORDER_SHEET if documented — ignore any separate lab/radiology fields.",
             "RECALC MODE:",
             "Use CURRENT BLOCKS as the source of truth for diagnosis grouping.",
+    ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
+    ...THAI_PRINCIPAL_REVIEW_INSTRUCTIONS,
             "Preserve all current block text and grouping exactly; flag contradictions for clinician review. Never substitute diagnoses or assign codes to a different diagnosis.",
             "Preserve block content exactly.",
             ...(includeAdjrwMeta
@@ -1271,6 +1276,7 @@ export async function POST(req: Request) {
             "Principal diagnosis must be one documented main condition. Preserve current clinician-authored grouping and flag ambiguity.",
             "Diagnosis fields must be full English terms. No abbreviations. No parentheses.",
             ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
+            ...THAI_PRINCIPAL_REVIEW_INSTRUCTIONS,
             "Investigations, Treatment, and Home medication may use standard medical abbreviations, common drug shorthand, and concise workflow-friendly wording.",
             "ICD-9 must contain procedures ONLY.",
             "Outcome must start with one of only: improved, refer, dead, against advice; if final disposition is not documented, leave blank. Never infer outcome from a planned action or unrelated mention.",
@@ -1294,6 +1300,7 @@ export async function POST(req: Request) {
             "Complex cases: populate case_graph (underlying vs acute vs organ/metabolic complications) and activate relevant pattern_pack ids in engine.active_pattern_packs.",
             "Diagnosis fields must be full English terms. No abbreviations. No parentheses.",
             ...NHSO_AUDIT_2569_REVIEW_INSTRUCTIONS,
+            ...THAI_PRINCIPAL_REVIEW_INSTRUCTIONS,
             "Principal diagnosis must be exactly ONE documented main condition established after study by the responsible clinician; if no final disease is established, use the documented main symptom/sign as appropriate.",
             "Comorbidity may contain MULTIPLE diagnoses (comma-separated).",
             "Complication may contain MULTIPLE diagnoses (comma-separated).",
@@ -1616,6 +1623,15 @@ export async function POST(req: Request) {
           upgradeMeta = recalcOut.meta.upgrade;
         }
       }
+    }
+
+    const clinicalReview = sepsisClinicalReview(clinical,
+      normalized.find(b=>b.key==="principal_dx")?.content || "",
+      normalized.filter(b=>["principal_dx","comorbidity","complication","other_diag","final_diag"].includes(b.key)).map(b=>b.content).join(" ")
+    );
+    for (const advisory of clinicalReview.advisories) {
+      const message = advisory.id + ": " + advisory.message;
+      if (!warnings.includes(message)) warnings.push(message);
     }
 
     let upgrade: {
@@ -1946,6 +1962,7 @@ export async function POST(req: Request) {
       result: {
         blocks: normalized,
         warnings: finalWarnings,
+        clinicalReview,
         meta: {
           losDays: isBasicPlan ? null : (losDays ?? null),
           adjrw: includeAdjrwMeta ? adjrwEstimate : null,
